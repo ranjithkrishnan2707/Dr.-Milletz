@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dr. Milletz™ — Gift From Mother Nature
+
+Brand storefront foundation and admin scaffold built with **Next.js + TypeScript**, styled with the official Dr. Milletz logo and color template.
+
+## Brand Color Template
+
+| Section | Color Name | Hex |
+| --- | --- | --- |
+| Header | Deep Forest Green | `#1B3B2B` |
+| Hero section | Warm Ivory | `#FAF6EE` |
+| Main heading | Dark Green | `#143324` |
+| Shop Now button | Deep Green / Ivory text | `#1E4D36` / `#FAF6EE` |
+| Product cards | White / Natural Beige | `#FFFFFF` / `#F2E9D8` |
+| Price highlights | Muted Gold | `#B89242` |
+| Footer | Dark Forest Green | `#0F261B` |
+
+## Platform Architecture
+
+- **Frontend & Admin Dashboard**: Next.js 16 (App Router) + TypeScript + Tailwind CSS (`src/app/page.tsx`, `src/app/admin/page.tsx`)
+- **Hosting**: Vercel (`vercel.json`)
+- **Database & Security**: MongoDB (`src/lib/mongodb/*`, `src/proxy.ts`) + security headers (`next.config.ts`)
+- **Excel / Google Sheets**: Excel `.xlsx` template export (`src/lib/export/excel.ts`, `src/app/api/export/excel/route.ts`) & Google Sheets readiness (`src/lib/export/google-sheets.ts`)
 
 ## Getting Started
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` and fill in your MongoDB and Google Sheets credentials.
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```

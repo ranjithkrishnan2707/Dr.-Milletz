@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Dr. Milletz Brand Color Template */
+  --color-deep-forest: #1B3B2B;
+  --color-warm-ivory: #FAF6EE;
+  --color-dark-green: #143324;
+  --color-deep-green: #1E4D36;
+  --color-deep-green-hover: #163A29;
+  --color-card-white: #FFFFFF;
+  --color-natural-beige: #F2E9D8;
+  --color-beige-border: #E2D5BE;
+  --color-muted-gold: #B89242;
+  --color-muted-gold-dark: #8C6B23;
+  --color-muted-gold-soft: #FBF5E6;
+  --color-dark-forest: #0F261B;
+
+  --background: var(--color-warm-ivory);
+  --foreground: var(--color-dark-green);
+
+  --font-display-stack: "Georgia", "Palatino Linotype", "Book Antiqua", serif;
+  --font-sans-stack: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
+  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-deep-forest: var(--color-deep-forest);
+  --color-warm-ivory: var(--color-warm-ivory);
+  --color-dark-green: var(--color-dark-green);
+  --color-deep-green: var(--color-deep-green);
+  --color-deep-green-hover: var(--color-deep-green-hover);
+  --color-card-white: var(--color-card-white);
+  --color-natural-beige: var(--color-natural-beige);
+  --color-beige-border: var(--color-beige-border);
+  --color-muted-gold: var(--color-muted-gold);
+  --color-muted-gold-dark: var(--color-muted-gold-dark);
+  --color-muted-gold-soft: var(--color-muted-gold-soft);
+  --color-dark-forest: var(--color-dark-forest);
+
+  --font-sans: var(--font-sans-stack);
+  --font-serif: var(--font-display-stack);
+  --font-mono: var(--font-mono-stack);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans-stack);
 }
