@@ -8,9 +8,9 @@ interface SiteFooterProps {
 }
 
 export function SiteFooter({ settings }: SiteFooterProps) {
-  const email = settings?.contact_email ?? "support@drmilletz.com";
-  const phone = settings?.contact_phone ?? "+91 98765 43210";
-  const address = settings?.business_address ?? "Coimbatore, Tamil Nadu, India";
+  const email = settings?.contact_email ?? "Spicysamayal.com";
+  const phone = settings?.contact_phone ?? "+91 72007 90247";
+  const address = settings?.business_address ?? "Hosur, Tamil Nadu, India";
 
   return (
     <footer className="mt-auto border-t border-muted-gold/35 bg-dark-forest text-warm-ivory">
