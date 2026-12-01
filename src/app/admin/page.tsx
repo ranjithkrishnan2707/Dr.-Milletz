@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Database, FileSpreadsheet, Lock, ShieldCheck } from "lucide-react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -76,6 +77,7 @@ async function AdminContent() {
     );
   }
 
+  await connection();
   const admin = await requireAdmin();
   if (!admin) {
     redirect("/login");

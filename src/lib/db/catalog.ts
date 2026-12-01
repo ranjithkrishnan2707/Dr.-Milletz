@@ -19,7 +19,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement_active: true,
   free_shipping_threshold_inr: 499,
   flat_shipping_fee_inr: 49,
-  contact_email: "Spicysamayal.com",
+  contact_email: "sujithranehrudoss@gmail.com",
   contact_phone: "+91 72007 90247",
   whatsapp_number: "+91 72007 90247",
   business_address: "Hosur, Tamil Nadu, India",
@@ -217,6 +217,7 @@ export interface ProductQueryFilters {
   sort?: "newest" | "price_asc" | "price_desc" | "popularity";
   page?: number;
   limit?: number;
+  all?: boolean;
 }
 
 export async function getProducts(
@@ -310,7 +311,9 @@ export async function getProducts(
     const total = items.length;
     const page = Math.max(1, filters.page ?? 1);
     const limit = Math.max(1, Math.min(48, filters.limit ?? 12));
-    const paged = items.slice((page - 1) * limit, page * limit);
+    const paged = filters.all
+      ? items
+      : items.slice((page - 1) * limit, page * limit);
 
     return { products: paged, total, dbConnected: true };
   } catch {

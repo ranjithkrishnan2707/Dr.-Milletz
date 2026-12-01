@@ -58,7 +58,7 @@ export const productInputSchema = z.object({
   sku: z.string().trim().min(2).max(60),
   name: z.string().trim().min(2).max(180),
   slug: z.string().trim().min(2).max(180).optional(),
-  category_id: z.string().uuid().nullable().optional(),
+  category_id: z.string().uuid(),
   short_description: z.string().trim().max(500).default(""),
   description: z.string().trim().max(5000).default(""),
   ingredients: z.string().trim().max(2000).default(""),
@@ -84,6 +84,10 @@ export const categoryInputSchema = z.object({
   image_url: z.string().trim().max(500).nullable().optional(),
   sort_order: z.number().int().min(0).default(0),
   is_active: z.boolean().default(true),
+});
+
+export const categoryCreateInputSchema = categoryInputSchema.extend({
+  image_url: z.string().trim().min(1).max(500),
 });
 
 export const couponInputSchema = z.object({

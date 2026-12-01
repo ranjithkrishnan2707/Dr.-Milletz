@@ -18,7 +18,11 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
-  return Response.json({ products: data ?? [] });
+  const products = (data ?? []).map((row: Record<string, unknown>) => ({
+    ...row,
+    variants: Array.isArray(row.product_variants) ? row.product_variants : [],
+  }));
+  return Response.json({ products });
 }
 
 export async function POST(request: Request) {

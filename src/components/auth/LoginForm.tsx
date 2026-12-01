@@ -32,21 +32,30 @@ export function LoginForm({
     }
 
     setSubmitting(true);
-    const response = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    const result = await response.json().catch(() => ({ error: "Login failed" }));
-    setSubmitting(false);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const result = await response
+        .json()
+        .catch(() => ({ error: "Login failed" }));
 
-    if (!response.ok) {
-      setErrorMessage(result.error ?? "Login failed");
-      return;
+      if (!response.ok) {
+        setErrorMessage(result.error ?? "Login failed");
+        return;
+      }
+
+      router.push("/admin");
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to connect. Try again."
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    router.push("/admin");
-    router.refresh();
   }
 
   return (

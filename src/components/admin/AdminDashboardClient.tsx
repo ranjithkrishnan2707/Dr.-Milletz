@@ -45,48 +45,96 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>("overview");
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [retryingSync, setRetryingSync] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview");
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/admin/overview");
       const data = (await res.json()) as OverviewResponse;
+      if (!res.ok) {
+        throw new Error(
+          "error" in data && typeof data.error === "string"
+            ? data.error
+            : "Unable to load the admin dashboard."
+        );
+      }
       setOverview(data);
+      setOverviewError(null);
+    } catch (error) {
+      setOverviewError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load the admin dashboard."
+      );
+    } finally {
+      setOverviewLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (tab === "overview") {
-      loadOverview();
+      void Promise.resolve().then(loadOverview);
     }
   }, [tab, loadOverview]);
 
+  async function handleLoadOverview() {
+    setOverviewLoading(true);
+    await loadOverview();
+  }
+
   async function handleRetrySync() {
     setSyncMsg(null);
-    const res = await fetch("/api/admin/sync", { method: "POST" });
-    const data = (await res.json()) as {
-      processed?: number;
-      succeeded?: number;
-      failed?: number;
-    };
-    setSyncMsg(
-      `Processed ${data.processed ?? 0} job(s): ${data.succeeded ?? 0} succeeded, ${data.failed ?? 0} failed.`
-    );
-    loadOverview();
+    setRetryingSync(true);
+    try {
+      const res = await fetch("/api/admin/sync", { method: "POST" });
+      const data = (await res.json()) as {
+        processed?: number;
+        succeeded?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Unable to retry sync jobs.");
+      }
+      setSyncMsg(
+        `Processed ${data.processed ?? 0} job(s): ${data.succeeded ?? 0} succeeded, ${data.failed ?? 0} failed.`
+      );
+      await loadOverview();
+    } catch (error) {
+      setSyncMsg(
+        error instanceof Error ? error.message : "Unable to retry sync jobs."
+      );
+    } finally {
+      setRetryingSync(false);
+    }
   }
 
   async function handleSignOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    setSignOutError(null);
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        throw new Error("Unable to sign out. Please try again.");
+      }
+      router.push("/login");
+      router.refresh();
+    } catch (error) {
+      setSignOutError(
+        error instanceof Error ? error.message : "Unable to sign out."
+      );
+    }
   }
 
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
-    { id: "overview", label: "Overview", icon: BarChart3 },
-    { id: "orders", label: "Orders & Excel", icon: ShoppingCart },
-    { id: "products", label: "Products", icon: Boxes },
-    { id: "catalog", label: "Categories / Combos / Coupons", icon: Sliders },
-    { id: "settings", label: "Settings & CMS", icon: Settings },
+    { id: "overview", label: "Dashboard", icon: BarChart3 },
+    { id: "orders", label: "Orders", icon: ShoppingCart },
+    { id: "products", label: "Products & Inventory", icon: Boxes },
+    { id: "catalog", label: "Catalog & Promotions", icon: Sliders },
+    { id: "settings", label: "Store Settings", icon: Settings },
   ];
 
   return (
@@ -97,9 +145,14 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             Dr. Milletz Admin Console
           </p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-dark-green">
-            Store &amp; Order Management
+            Store Admin Dashboard
           </h1>
-          <p className="text-xs text-dark-green/70">Signed in as {adminEmail}</p>
+          <p className="mt-1 text-sm text-dark-green/75">
+            Manage customer orders, products, inventory, and store settings.
+          </p>
+          <p className="mt-1 text-xs text-dark-green/70">
+            Signed in as {adminEmail}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -120,6 +173,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           </button>
         </div>
       </div>
+      {signOutError && (
+        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">
+          {signOutError}
+        </p>
+      )}
 
       {/* Navigation Tabs */}
       <div className="mt-6 flex flex-wrap gap-2">
@@ -147,6 +205,19 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
       <div className="mt-6">
         {tab === "overview" && (
           <div className="space-y-6">
+            {overviewError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                <p>{overviewError}</p>
+                <button
+                  type="button"
+                  onClick={handleLoadOverview}
+                  disabled={overviewLoading}
+                  className="mt-2 font-semibold underline disabled:opacity-50"
+                >
+                  {overviewLoading ? "Retrying..." : "Try Again"}
+                </button>
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
                 label="Total Orders"
@@ -186,10 +257,11 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
                   <button
                     type="button"
                     onClick={handleRetrySync}
+                    disabled={retryingSync}
                     className="inline-flex items-center gap-1.5 rounded-full bg-natural-beige px-3 py-1.5 text-xs font-semibold text-dark-green hover:bg-muted-gold/30"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Run Retry Queue</span>
+                    <span>{retryingSync ? "Retrying..." : "Run Retry Queue"}</span>
                   </button>
                 </div>
                 {syncMsg && (

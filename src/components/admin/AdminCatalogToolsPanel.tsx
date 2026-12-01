@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type FormEvent,
+} from "react";
+import Image from "next/image";
 import { Trash2 } from "lucide-react";
 import type {
   Banner,
@@ -10,6 +17,32 @@ import type {
   Product,
   Review,
 } from "@/types/ecommerce";
+
+async function adminRequest<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      typeof data.error === "string"
+        ? data.error
+        : `Request failed (${response.status}).`
+    );
+  }
+  return data as T;
+}
+
+async function uploadAdminImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const data = await adminRequest<{ url?: string }>("/api/admin/upload", {
+    method: "POST",
+    body: formData,
+  });
+  if (!data.url) {
+    throw new Error("The upload did not return an image URL.");
+  }
+  return data.url;
+}
 
 export function AdminCatalogToolsPanel() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -23,6 +56,9 @@ export function AdminCatalogToolsPanel() {
   // Category quick form
   const [catName, setCatName] = useState("");
   const [catDesc, setCatDesc] = useState("");
+  const [catImageUrl, setCatImageUrl] = useState("");
+  const [catUploading, setCatUploading] = useState(false);
+  const catFileInputRef = useRef<HTMLInputElement>(null);
 
   // Coupon quick form
   const [couponCode, setCouponCode] = useState("");
@@ -33,11 +69,13 @@ export function AdminCatalogToolsPanel() {
   const [couponMin, setCouponMin] = useState(299);
 
   // Banner quick form
-  const [bannerTitle, setBannerTitle] = useState("");
-  const [bannerSubtitle, setBannerSubtitle] = useState("");
+  const [bannerImageUrl, setBannerImageUrl] = useState("");
+  const [bannerImageAlt, setBannerImageAlt] = useState("");
+  const [bannerUploading, setBannerUploading] = useState(false);
   const [bannerPlacement, setBannerPlacement] = useState<"hero" | "promo">(
     "hero"
   );
+  const bannerFileInputRef = useRef<HTMLInputElement>(null);
 
   // Combo quick form
   const [comboName, setComboName] = useState("");
@@ -46,85 +84,178 @@ export function AdminCatalogToolsPanel() {
   const [comboVariantId, setComboVariantId] = useState("");
 
   const loadAll = useCallback(async () => {
-    const [cRes, cpRes, bRes, cbRes, pRes, rRes] = await Promise.all([
-      fetch("/api/admin/categories"),
-      fetch("/api/admin/coupons"),
-      fetch("/api/admin/banners"),
-      fetch("/api/admin/combos"),
-      fetch("/api/admin/products"),
-      fetch("/api/admin/reviews"),
-    ]);
-    const [c, cp, b, cb, p, r] = await Promise.all([
-      cRes.json(),
-      cpRes.json(),
-      bRes.json(),
-      cbRes.json(),
-      pRes.json(),
-      rRes.json(),
-    ]);
-    setCategories(c.categories ?? []);
-    setCoupons(cp.coupons ?? []);
-    setBanners(b.banners ?? []);
-    setCombos(cb.combos ?? []);
-    setProducts(p.products ?? []);
-    setReviews(r.reviews ?? []);
+    try {
+      const [c, cp, b, cb, p, r] = await Promise.all([
+        adminRequest<{ categories?: Category[] }>("/api/admin/categories"),
+        adminRequest<{ coupons?: Coupon[] }>("/api/admin/coupons"),
+        adminRequest<{ banners?: Banner[] }>("/api/admin/banners"),
+        adminRequest<{ combos?: Combo[] }>("/api/admin/combos"),
+        adminRequest<{ products?: Product[] }>("/api/admin/products"),
+        adminRequest<{ reviews?: Review[] }>("/api/admin/reviews"),
+      ]);
+      setCategories(c.categories ?? []);
+      setCoupons(cp.coupons ?? []);
+      setBanners(b.banners ?? []);
+      setCombos(cb.combos ?? []);
+      setProducts(p.products ?? []);
+      setReviews(r.reviews ?? []);
+    } catch (error) {
+      setMsg(
+        error instanceof Error ? error.message : "Unable to load catalog data."
+      );
+    }
   }, []);
 
   useEffect(() => {
-    loadAll();
+    void Promise.resolve().then(loadAll);
   }, [loadAll]);
+
+  async function runMutation(
+    url: string,
+    init: RequestInit,
+    successMessage: string,
+    onSuccess?: () => void
+  ) {
+    try {
+      await adminRequest(url, init);
+      onSuccess?.();
+      setMsg(successMessage);
+      await loadAll();
+    } catch (error) {
+      setMsg(
+        error instanceof Error ? error.message : "Unable to complete the action."
+      );
+    }
+  }
 
   async function addCategory(e: FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/categories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: catName, description: catDesc }),
-    });
-    if (res.ok) {
-      setCatName("");
-      setCatDesc("");
-      setMsg("Category added.");
-      loadAll();
+    if (!catImageUrl) {
+      setMsg("Upload a category image before adding the category.");
+      return;
+    }
+
+    await runMutation(
+      "/api/admin/categories",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: catName,
+          description: catDesc,
+          image_url: catImageUrl,
+        }),
+      },
+      "Category added.",
+      () => {
+        setCatName("");
+        setCatDesc("");
+        setCatImageUrl("");
+        if (catFileInputRef.current) {
+          catFileInputRef.current.value = "";
+        }
+      }
+    );
+  }
+
+  async function handleCategoryImageUpload(file: File | undefined) {
+    if (!file) return;
+    setCatUploading(true);
+    setCatImageUrl("");
+    setMsg(null);
+
+    try {
+      setCatImageUrl(await uploadAdminImage(file));
+      setMsg("Category image uploaded. Add the category when ready.");
+    } catch (error) {
+      setMsg(
+        error instanceof Error ? error.message : "Unable to upload category image."
+      );
+    } finally {
+      setCatUploading(false);
     }
   }
 
   async function addCoupon(e: FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/coupons", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        code: couponCode,
-        discount_type: couponType,
-        discount_value: couponValue,
-        min_order_inr: couponMin,
-      }),
-    });
-    if (res.ok) {
-      setCouponCode("");
-      setMsg("Coupon created.");
-      loadAll();
-    }
+    await runMutation(
+      "/api/admin/coupons",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponCode,
+          discount_type: couponType,
+          discount_value: couponValue,
+          min_order_inr: couponMin,
+        }),
+      },
+      "Coupon created.",
+      () => setCouponCode("")
+    );
   }
 
   async function addBanner(e: FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/banners", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: bannerTitle,
-        subtitle: bannerSubtitle,
-        placement: bannerPlacement,
-        image_url: "/images/products/paruthi-paal-mix-200g.jpg",
-      }),
-    });
-    if (res.ok) {
-      setBannerTitle("");
-      setBannerSubtitle("");
-      setMsg("Banner created.");
-      loadAll();
+    if (!bannerImageUrl) {
+      setMsg("Upload a banner image first.");
+      return;
+    }
+
+    await runMutation(
+      "/api/admin/banners",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: bannerImageAlt || "Homepage carousel image",
+          subtitle: "",
+          placement: bannerPlacement,
+          image_url: bannerImageUrl,
+          sort_order:
+            Math.max(
+              -1,
+              ...banners
+                .filter((banner) => banner.placement === bannerPlacement)
+                .map((banner) => banner.sort_order)
+            ) + 1,
+        }),
+      },
+      bannerPlacement === "hero"
+        ? "Image added to the homepage carousel."
+        : "Promo banner image added.",
+      () => {
+        setBannerImageUrl("");
+        setBannerImageAlt("");
+        setBannerPlacement("hero");
+        if (bannerFileInputRef.current) {
+          bannerFileInputRef.current.value = "";
+        }
+      }
+    );
+  }
+
+  async function handleBannerImageUpload(file: File | undefined) {
+    if (!file) return;
+    setBannerUploading(true);
+    setMsg(null);
+
+    try {
+      setBannerImageUrl(await uploadAdminImage(file));
+      const fileAlt = file.name
+        .replace(/\.[^.]+$/, "")
+        .replace(/[-_]+/g, " ")
+        .slice(0, 160);
+      setBannerImageAlt(
+        fileAlt.trim().length >= 2 ? fileAlt : "Homepage carousel image"
+      );
+      setMsg("Image uploaded. Add it to the carousel when ready.");
+    } catch (error) {
+      setMsg(
+        error instanceof Error ? error.message : "Unable to upload banner image."
+      );
+    } finally {
+      setBannerUploading(false);
     }
   }
 
@@ -137,29 +268,31 @@ export function AdminCatalogToolsPanel() {
       setMsg("Select a product variant for the combo.");
       return;
     }
-    const res = await fetch("/api/admin/combos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: comboName,
-        description: "Value combo offer",
-        original_price_inr: comboOrig,
-        combo_price_inr: comboSale,
-        image_url: matchedProd.images[0] ?? "/images/products/paruthi-paal-mix-200g.jpg",
-        items: [
-          {
-            product_id: matchedProd.id,
-            variant_id: comboVariantId,
-            quantity: 2,
-          },
-        ],
-      }),
-    });
-    if (res.ok) {
-      setComboName("");
-      setMsg("Combo offer created.");
-      loadAll();
-    }
+    await runMutation(
+      "/api/admin/combos",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: comboName,
+          description: "Value combo offer",
+          original_price_inr: comboOrig,
+          combo_price_inr: comboSale,
+          image_url:
+            matchedProd.images[0] ??
+            "/images/products/paruthi-paal-mix-200g.jpg",
+          items: [
+            {
+              product_id: matchedProd.id,
+              variant_id: comboVariantId,
+              quantity: 2,
+            },
+          ],
+        }),
+      },
+      "Combo offer created.",
+      () => setComboName("")
+    );
   }
 
   return (
@@ -176,33 +309,79 @@ export function AdminCatalogToolsPanel() {
           <h3 className="font-serif text-lg font-bold text-dark-green">
             Categories ({categories.length})
           </h3>
-          <form onSubmit={addCategory} className="mt-3 flex gap-2">
-            <input
-              required
-              value={catName}
-              onChange={(e) => setCatName(e.target.value)}
-              placeholder="Category name"
-              className="flex-1 rounded-xl border border-beige-border px-3 py-1.5 text-sm"
-            />
-            <button
-              type="submit"
-              className="rounded-xl bg-deep-green px-4 py-1.5 text-xs font-semibold text-warm-ivory"
-            >
-              Add
-            </button>
+          <form onSubmit={addCategory} className="mt-3 space-y-2">
+            <div className="flex gap-2">
+              <input
+                required
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="Category name"
+                className="min-w-0 flex-1 rounded-xl border border-beige-border px-3 py-1.5 text-sm"
+              />
+              <button
+                type="submit"
+                disabled={!catImageUrl || catUploading}
+                className="rounded-xl bg-deep-green px-4 py-1.5 text-xs font-semibold text-warm-ivory disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {catUploading ? "Uploading..." : "Add"}
+              </button>
+            </div>
+            <label className="block text-xs font-semibold text-dark-green">
+              Category image (required)
+              <input
+                ref={catFileInputRef}
+                type="file"
+                required
+                accept="image/jpeg,image/png,image/webp"
+                disabled={catUploading}
+                onChange={(e) =>
+                  handleCategoryImageUpload(e.target.files?.[0])
+                }
+                className="mt-1.5 block w-full rounded-xl border border-beige-border bg-warm-ivory px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-natural-beige file:px-3 file:py-1.5 file:font-semibold file:text-dark-green"
+              />
+            </label>
+            {catImageUrl && (
+              <div className="flex items-center gap-3 rounded-xl border border-beige-border bg-warm-ivory/50 p-2.5">
+                <Image
+                  src={catImageUrl}
+                  alt={`${catName || "Category"} preview`}
+                  width={48}
+                  height={48}
+                  unoptimized
+                  className="h-12 w-12 rounded-full object-cover"
+                />
+                <span className="text-xs font-medium text-dark-green">
+                  Image ready to add
+                </span>
+              </div>
+            )}
           </form>
           <ul className="mt-4 divide-y divide-natural-beige text-sm">
             {categories.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2">
-                <span>{c.name}</span>
+                <span className="flex items-center gap-2">
+                  {c.image_url && (
+                    <Image
+                      src={c.image_url}
+                      alt=""
+                      width={36}
+                      height={36}
+                      unoptimized
+                      className="h-9 w-9 rounded-full object-cover"
+                    />
+                  )}
+                  {c.name}
+                </span>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch(`/api/admin/categories/${c.id}`, {
-                      method: "DELETE",
-                    });
-                    loadAll();
-                  }}
+                  aria-label={`Delete ${c.name} category`}
+                  onClick={() =>
+                    runMutation(
+                      `/api/admin/categories/${c.id}`,
+                      { method: "DELETE" },
+                      "Category deleted."
+                    )
+                  }
                   className="text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -269,12 +448,14 @@ export function AdminCatalogToolsPanel() {
                 </span>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch(`/api/admin/coupons/${cp.id}`, {
-                      method: "DELETE",
-                    });
-                    loadAll();
-                  }}
+                  aria-label={`Delete ${cp.code} coupon`}
+                  onClick={() =>
+                    runMutation(
+                      `/api/admin/coupons/${cp.id}`,
+                      { method: "DELETE" },
+                      "Coupon deleted."
+                    )
+                  }
                   className="text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -291,53 +472,89 @@ export function AdminCatalogToolsPanel() {
           <h3 className="font-serif text-lg font-bold text-dark-green">
             Banners ({banners.length})
           </h3>
-          <form onSubmit={addBanner} className="mt-3 space-y-2">
-            <input
-              required
-              value={bannerTitle}
-              onChange={(e) => setBannerTitle(e.target.value)}
-              placeholder="Banner Title"
-              className="w-full rounded-xl border border-beige-border px-3 py-1.5 text-sm"
-            />
-            <div className="flex gap-2">
+          <form onSubmit={addBanner} className="mt-3 space-y-3">
+            <label className="block text-xs font-semibold text-dark-green">
+              Carousel Image
               <input
-                value={bannerSubtitle}
-                onChange={(e) => setBannerSubtitle(e.target.value)}
-                placeholder="Subtitle"
-                className="flex-1 rounded-xl border border-beige-border px-3 py-1.5 text-sm"
+                ref={bannerFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={bannerUploading}
+                onChange={(e) => handleBannerImageUpload(e.target.files?.[0])}
+                className="mt-1.5 block w-full rounded-xl border border-beige-border bg-warm-ivory px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-natural-beige file:px-3 file:py-1.5 file:font-semibold file:text-dark-green"
               />
+            </label>
+            {bannerImageUrl && (
+              <div className="flex items-center gap-3 rounded-xl border border-beige-border bg-warm-ivory/50 p-2.5">
+                <Image
+                  src={bannerImageUrl}
+                  alt={bannerImageAlt || "Banner image preview"}
+                  width={96}
+                  height={56}
+                  unoptimized
+                  className="h-14 w-24 rounded-lg object-cover"
+                />
+                <span className="text-xs font-medium text-dark-green">
+                  Image ready to add
+                </span>
+              </div>
+            )}
+            <div className="flex gap-2">
               <select
+                aria-label="Banner placement"
                 value={bannerPlacement}
                 onChange={(e) =>
                   setBannerPlacement(e.target.value as "hero" | "promo")
                 }
                 className="rounded-xl border border-beige-border px-2.5 py-1.5 text-xs"
               >
-                <option value="hero">Hero</option>
+                <option value="hero">Hero carousel</option>
                 <option value="promo">Promo</option>
               </select>
               <button
                 type="submit"
-                className="rounded-xl bg-deep-green px-4 py-1.5 text-xs font-semibold text-warm-ivory"
+                disabled={!bannerImageUrl || bannerUploading}
+                className="rounded-xl bg-deep-green px-4 py-1.5 text-xs font-semibold text-warm-ivory disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Add
+                {bannerUploading ? "Uploading..." : "Add Image"}
               </button>
             </div>
           </form>
           <ul className="mt-4 divide-y divide-natural-beige text-sm">
             {banners.map((b) => (
-              <li key={b.id} className="flex items-center justify-between py-2">
-                <span>
-                  [{b.placement}] {b.title}
-                </span>
+              <li
+                key={b.id}
+                className="flex items-center justify-between gap-3 py-2"
+              >
+                <div className="flex items-center gap-3">
+                  {b.image_url ? (
+                    <Image
+                      src={b.image_url}
+                      alt=""
+                      width={64}
+                      height={40}
+                      unoptimized
+                      className="h-10 w-16 rounded-md object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-16 items-center justify-center rounded-md bg-natural-beige text-[10px] text-dark-green/60">
+                      No image
+                    </span>
+                  )}
+                  <span className="text-xs font-medium text-dark-green">
+                    {b.placement === "hero" ? "Hero carousel image" : "Promo image"}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch(`/api/admin/banners/${b.id}`, {
-                      method: "DELETE",
-                    });
-                    loadAll();
-                  }}
+                  aria-label={`Delete ${b.placement} banner image`}
+                  onClick={() =>
+                    runMutation(
+                      `/api/admin/banners/${b.id}`,
+                      { method: "DELETE" },
+                      "Banner image deleted."
+                    )
+                  }
                   className="text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -405,12 +622,14 @@ export function AdminCatalogToolsPanel() {
                 </span>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch(`/api/admin/combos/${cb.id}`, {
-                      method: "DELETE",
-                    });
-                    loadAll();
-                  }}
+                  aria-label={`Delete ${cb.name} combo`}
+                  onClick={() =>
+                    runMutation(
+                      `/api/admin/combos/${cb.id}`,
+                      { method: "DELETE" },
+                      "Combo deleted."
+                    )
+                  }
                   className="text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -441,46 +660,55 @@ export function AdminCatalogToolsPanel() {
               <div className="flex gap-2 text-xs">
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch("/api/admin/reviews", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        id: r.id,
-                        is_approved: !r.is_approved,
-                      }),
-                    });
-                    loadAll();
-                  }}
+                  onClick={() =>
+                    runMutation(
+                      "/api/admin/reviews",
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: r.id,
+                          is_approved: !r.is_approved,
+                        }),
+                      },
+                      r.is_approved ? "Review unapproved." : "Review approved."
+                    )
+                  }
                   className="rounded-lg border border-beige-border px-2.5 py-1 font-semibold"
                 >
                   {r.is_approved ? "Approved" : "Approve"}
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch("/api/admin/reviews", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        id: r.id,
-                        is_featured_testimonial: !r.is_featured_testimonial,
-                      }),
-                    });
-                    loadAll();
-                  }}
+                  onClick={() =>
+                    runMutation(
+                      "/api/admin/reviews",
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: r.id,
+                          is_featured_testimonial: !r.is_featured_testimonial,
+                        }),
+                      },
+                      r.is_featured_testimonial
+                        ? "Review removed from featured testimonials."
+                        : "Review featured."
+                    )
+                  }
                   className="rounded-lg border border-beige-border px-2.5 py-1 font-semibold"
                 >
                   {r.is_featured_testimonial ? "Featured" : "Feature"}
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await fetch(`/api/admin/reviews?id=${r.id}`, {
-                      method: "DELETE",
-                    });
-                    loadAll();
-                  }}
+                  onClick={() =>
+                    runMutation(
+                      `/api/admin/reviews?id=${encodeURIComponent(r.id)}`,
+                      { method: "DELETE" },
+                      "Review deleted."
+                    )
+                  }
                   className="text-red-600"
                 >
                   Delete

@@ -96,14 +96,12 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             Shop All
           </Link>
 
-          <div
-            className="relative"
-            onMouseEnter={() => setCategoryMenuOpen(true)}
-            onMouseLeave={() => setCategoryMenuOpen(false)}
-          >
+          <div className="relative">
             <button
               type="button"
               onClick={() => setCategoryMenuOpen((v) => !v)}
+              aria-expanded={categoryMenuOpen}
+              aria-controls="desktop-category-menu"
               className="inline-flex items-center gap-1 text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
             >
               <span>Categories</span>
@@ -111,7 +109,10 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             </button>
 
             {categoryMenuOpen && (
-              <div className="absolute left-0 top-full z-50 w-64 pt-2">
+              <div
+                id="desktop-category-menu"
+                className="absolute left-0 top-full z-50 w-64 pt-2"
+              >
                 <div className="rounded-xl border border-beige-border bg-card-white p-2 text-dark-green shadow-xl">
                   {navCategories.map((cat) => (
                     <Link

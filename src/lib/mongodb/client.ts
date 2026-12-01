@@ -1,24 +1,41 @@
 import crypto from "node:crypto";
+import { io } from "next/cache";
 import { MongoClient, type Db, type Document } from "mongodb";
 import { getMongoEnv, isMongoConfigured } from "./config";
 
 let clientPromise: Promise<MongoClient> | null = null;
+let clientConnectionError: string | null = null;
 
 export async function getMongoDb(): Promise<Db | null> {
   const env = getMongoEnv();
-  if (!env) return null;
-
-  if (!clientPromise) {
-    clientPromise = new MongoClient(env.uri).connect();
+  if (!env) {
+    clientConnectionError = "MongoDB is not configured";
+    return null;
   }
 
   try {
+    if (!clientPromise) {
+      clientPromise = new MongoClient(env.uri, {
+        serverSelectionTimeoutMS: 10_000,
+      }).connect();
+    }
     const client = await clientPromise;
+    clientConnectionError = null;
     return client.db(env.dbName);
-  } catch {
+  } catch (error) {
     clientPromise = null;
+    console.error("[mongodb] Connection failed", error);
+    const authenticationFailed =
+      error instanceof Error && /bad auth|authentication failed/i.test(error.message);
+    clientConnectionError = authenticationFailed
+      ? "MongoDB rejected the configured credentials. Check the Atlas database username and password in MONGODB_URI."
+      : "Unable to connect to MongoDB. Check the connection settings and network access.";
     return null;
   }
+}
+
+export function getMongoConnectionError(): string | null {
+  return clientConnectionError;
 }
 
 function normalized(row: Document): Record<string, unknown> {
@@ -55,9 +72,11 @@ export class MongoQuery {
   private selectFields = "*";
   private countExact = false;
   private headOnly = false;
-  private mode: "select" | "insert" | "update" | "delete" = "select";
+  private mode: "select" | "insert" | "update" | "delete" | "upsert" =
+    "select";
   private payload: unknown = null;
   private maybeSingleMode = false;
+  private upsertKey = "id";
 
   constructor(private table: string) {}
 
@@ -85,9 +104,10 @@ export class MongoQuery {
     return this;
   }
 
-  upsert(payload: unknown, _options?: { onConflict?: string }) {
-    this.mode = "insert";
+  upsert(payload: unknown, options?: { onConflict?: string }) {
+    this.mode = "upsert";
     this.payload = payload;
+    this.upsertKey = options?.onConflict?.split(",")[0] || "id";
     return this;
   }
 
@@ -221,8 +241,17 @@ export class MongoQuery {
   }
 
   private async execute(): Promise<MongoResult> {
+    await io();
     const db = await getMongoDb();
-    if (!db) return { data: null, error: { message: "MongoDB is not configured" }, count: null };
+    if (!db) {
+      return {
+        data: null,
+        error: {
+          message: getMongoConnectionError() ?? "MongoDB is not configured",
+        },
+        count: null,
+      };
+    }
 
     const collection = db.collection(this.table);
     try {
@@ -241,6 +270,55 @@ export class MongoQuery {
           return { data: normalizedRows[0] ?? null, error: null };
         }
         return { data: normalizedRows, error: null };
+      }
+
+      if (this.mode === "upsert") {
+        const rows = Array.isArray(this.payload) ? this.payload : [this.payload];
+        const now = new Date().toISOString();
+        const savedRows: Record<string, unknown>[] = [];
+
+        for (const value of rows) {
+          const row = value as Record<string, unknown>;
+          const rowId = row.id;
+          const id = rowId ?? crypto.randomUUID();
+          const conflictValue =
+            this.upsertKey === "id" ? id : row[this.upsertKey];
+          if (conflictValue === undefined || conflictValue === null) {
+            return {
+              data: null,
+              error: { message: `Upsert requires a value for ${this.upsertKey}` },
+            };
+          }
+
+          const { created_at: createdAt, ...fields } = row;
+          delete fields.id;
+          const filter = { [this.upsertKey]: conflictValue };
+          await collection.updateOne(
+            filter,
+            {
+              $set: {
+                ...fields,
+                ...(rowId !== undefined ? { id: rowId } : {}),
+                updated_at: now,
+              },
+              $setOnInsert: {
+                ...(rowId === undefined ? { id } : {}),
+                created_at: createdAt ?? now,
+              },
+            },
+            { upsert: true }
+          );
+          const saved = await collection.findOne(filter);
+          if (saved) savedRows.push(normalized(saved));
+        }
+
+        return {
+          data:
+            this.maybeSingleMode || savedRows.length === 1
+              ? savedRows[0] ?? null
+              : savedRows,
+          error: null,
+        };
       }
 
       if (this.mode === "update") {

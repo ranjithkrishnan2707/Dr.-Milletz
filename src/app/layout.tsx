@@ -29,7 +29,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const { settings } = await getSiteSettings();
 
   return (
-    <html lang="en" className="h-full antialiased">
+    <html
+      lang="en"
+      className="h-full antialiased"
+      data-scroll-behavior="smooth"
+    >
       <body className="min-h-full flex flex-col bg-warm-ivory text-dark-green">
         <CartProvider
           freeShippingThreshold={settings.free_shipping_threshold_inr}

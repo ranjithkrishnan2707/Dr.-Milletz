@@ -13,6 +13,7 @@ export function AdminOrdersPanel() {
   const [toDate, setToDate] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -24,30 +25,46 @@ export function AdminOrdersPanel() {
       if (toDate) params.set("to", toDate);
 
       const res = await fetch(`/api/admin/orders?${params.toString()}`);
-      const data = (await res.json()) as { orders?: Order[] };
+      const data = (await res.json()) as { orders?: Order[]; error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Unable to load orders.");
+      }
       setOrders(data.orders ?? []);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Unable to load orders."
+      );
     } finally {
       setLoading(false);
     }
   }, [statusFilter, search, fromDate, toDate]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(loadOrders);
   }, [loadOrders]);
 
   async function handleStatusChange(orderId: string, nextStatus: OrderStatus) {
     setMessage(null);
-    const res = await fetch(`/api/admin/orders/${orderId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      setMessage(`Order updated to ${nextStatus}`);
-      await loadOrders();
-    } else {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
-      setMessage(err.error ?? "Failed to update order status");
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        setMessage(`Order updated to ${nextStatus}`);
+        await loadOrders();
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? "Failed to update order status");
+      }
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Failed to update order status"
+      );
     }
   }
 
@@ -133,6 +150,19 @@ export function AdminOrdersPanel() {
           {message}
         </p>
       )}
+      {loadError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            onClick={loadOrders}
+            disabled={loading}
+            className="mt-2 font-semibold underline disabled:opacity-50"
+          >
+            {loading ? "Retrying..." : "Try Again"}
+          </button>
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-beige-border bg-card-white">
         <table className="w-full text-left text-sm">
@@ -152,6 +182,12 @@ export function AdminOrdersPanel() {
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-dark-green/60">
                   Loading orders...
+                </td>
+              </tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-red-700">
+                  Could not load orders.
                 </td>
               </tr>
             ) : orders.length === 0 ? (

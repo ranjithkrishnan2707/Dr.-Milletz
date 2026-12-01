@@ -115,6 +115,12 @@ export function ProductDetailClient({
       setRevTitle("");
       setRevComment("");
       setRevMsg("Thank you! Your review has been published.");
+    } catch (error) {
+      setRevMsg(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit review. Please try again."
+      );
     } finally {
       setRevSubmitting(false);
     }
@@ -226,7 +232,7 @@ export function ProductDetailClient({
             {/* Weight Selection */}
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-dark-green/75">
-                Pack Weight
+                Weight &amp; Price
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {product.variants.map((variant) => {
@@ -317,11 +323,11 @@ export function ProductDetailClient({
             </div>
           </div>
 
-          {product.benefits.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-beige-border bg-natural-beige/50 p-5">
-              <h2 className="font-serif text-lg font-bold text-dark-green">
-                Key Highlights
-              </h2>
+          <div className="mt-6 rounded-2xl border border-beige-border bg-natural-beige/50 p-5">
+            <h2 className="font-serif text-lg font-bold text-dark-green">
+              Approved Benefits
+            </h2>
+            {product.benefits.length > 0 ? (
               <ul className="mt-3 space-y-2 text-sm text-dark-green/85">
                 {product.benefits.map((b, i) => (
                   <li key={i} className="flex items-start gap-2.5">
@@ -330,8 +336,12 @@ export function ProductDetailClient({
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
+            ) : (
+              <p className="mt-2 text-sm text-dark-green/70">
+                No approved benefits have been added.
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -340,10 +350,10 @@ export function ProductDetailClient({
         <div className="space-y-6 rounded-2xl border border-beige-border bg-card-white p-6">
           <div>
             <h2 className="font-serif text-xl font-bold text-dark-green">
-              Product Information
+              Long Description
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-dark-green/80">
-              {product.description || product.short_description}
+              {product.description || "No long description has been added."}
             </p>
           </div>
           <div>
@@ -369,7 +379,7 @@ export function ProductDetailClient({
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-dark-green/80">
               {product.storage_instructions ||
-                "Store in a cool, dry place in an airtight pouch."}
+                "No storage instructions have been added."}
             </p>
           </div>
         </div>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback, type FormEvent } from "react";
+import Link from "next/link";
 import { Plus, Trash2, Upload, Edit3 } from "lucide-react";
 import type { Category, Product } from "@/types/ecommerce";
 
 interface VariantDraft {
   weight_label: string;
   sku_suffix: string;
-  original_price_inr: number;
-  discounted_price_inr: number;
+  price_inr: string;
   stock_qty: number;
 }
 
@@ -19,6 +19,8 @@ export function AdminProductsPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [savedProductPath, setSavedProductPath] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   // Form state
@@ -30,9 +32,7 @@ export function AdminProductsPanel() {
   const [ingredients, setIngredients] = useState("");
   const [prep, setPrep] = useState("");
   const [storage, setStorage] = useState("");
-  const [imagesText, setImagesText] = useState(
-    "/images/products/paruthi-paal-mix-200g.jpg"
-  );
+  const [imagesText, setImagesText] = useState("");
   const [benefitsText, setBenefitsText] = useState("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [isBestSeller, setIsBestSeller] = useState(false);
@@ -41,10 +41,9 @@ export function AdminProductsPanel() {
   const [isActive, setIsActive] = useState(true);
   const [variants, setVariants] = useState<VariantDraft[]>([
     {
-      weight_label: "200g",
-      sku_suffix: "200G",
-      original_price_inr: 299,
-      discounted_price_inr: 249,
+      weight_label: "",
+      sku_suffix: "",
+      price_inr: "",
       stock_qty: 50,
     },
   ]);
@@ -56,17 +55,31 @@ export function AdminProductsPanel() {
         fetch("/api/admin/products"),
         fetch("/api/admin/categories"),
       ]);
-      const prodData = (await prodRes.json()) as { products?: Product[] };
-      const catData = (await catRes.json()) as { categories?: Category[] };
+      const [prodData, catData] = (await Promise.all([
+        prodRes.json(),
+        catRes.json(),
+      ])) as [
+        { products?: Product[]; error?: string },
+        { categories?: Category[]; error?: string },
+      ];
+      if (!prodRes.ok || !catRes.ok) {
+        throw new Error(
+          prodData.error ?? catData.error ?? "Unable to load products."
+        );
+      }
       setProducts(prodData.products ?? []);
       setCategories(catData.categories ?? []);
+    } catch (error) {
+      setFeedback(
+        error instanceof Error ? error.message : "Unable to load products."
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   function resetForm() {
@@ -79,7 +92,7 @@ export function AdminProductsPanel() {
     setIngredients("");
     setPrep("");
     setStorage("");
-    setImagesText("/images/products/paruthi-paal-mix-200g.jpg");
+    setImagesText("");
     setBenefitsText("");
     setIsFeatured(false);
     setIsBestSeller(false);
@@ -88,16 +101,16 @@ export function AdminProductsPanel() {
     setIsActive(true);
     setVariants([
       {
-        weight_label: "200g",
-        sku_suffix: "200G",
-        original_price_inr: 299,
-        discounted_price_inr: 249,
+        weight_label: "",
+        sku_suffix: "",
+        price_inr: "",
         stock_qty: 50,
       },
     ]);
   }
 
   function startEdit(p: Product) {
+    setSavedProductPath(null);
     setEditingId(p.id);
     setSku(p.sku);
     setName(p.name);
@@ -118,8 +131,7 @@ export function AdminProductsPanel() {
       (p.variants ?? []).map((v) => ({
         weight_label: v.weight_label,
         sku_suffix: v.sku_suffix,
-        original_price_inr: Number(v.original_price_inr),
-        discounted_price_inr: Number(v.discounted_price_inr),
+        price_inr: String(Number(v.discounted_price_inr)),
         stock_qty: Number(v.stock_qty),
       }))
     );
@@ -145,6 +157,8 @@ export function AdminProductsPanel() {
         prev.trim() ? `${prev.trim()}\n${data.url}` : data.url!
       );
       setFeedback("Image uploaded to cloud storage.");
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Image upload failed.");
     } finally {
       setUploading(false);
     }
@@ -153,11 +167,13 @@ export function AdminProductsPanel() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    setSavedProductPath(null);
+    setSaving(true);
 
     const payload = {
       sku,
       name,
-      category_id: categoryId || null,
+      category_id: categoryId,
       short_description: shortDesc,
       description,
       ingredients,
@@ -178,7 +194,13 @@ export function AdminProductsPanel() {
       is_health_mix: isHealthMix,
       is_active: isActive,
       variants: variants.map((v, idx) => ({
-        ...v,
+        weight_label: v.weight_label,
+        sku_suffix:
+          v.sku_suffix ||
+          v.weight_label.trim().replace(/\s+/g, "").toUpperCase(),
+        original_price_inr: Number(v.price_inr),
+        discounted_price_inr: Number(v.price_inr),
+        stock_qty: v.stock_qty,
         is_default: idx === 0,
         sort_order: idx,
       })),
@@ -189,30 +211,58 @@ export function AdminProductsPanel() {
       : "/api/admin/products";
     const method = editingId ? "PATCH" : "POST";
 
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setFeedback(data.error ?? "Failed to save product");
-      return;
+      const data = (await res.json()) as {
+        error?: string;
+        product?: Pick<Product, "slug" | "is_active">;
+      };
+      if (!res.ok || !data.product) {
+        setFeedback(data.error ?? "Failed to save product");
+        return;
+      }
+
+      const productPath = data.product.is_active
+        ? `/products/${encodeURIComponent(data.product.slug)}`
+        : null;
+      setSavedProductPath(productPath);
+      setFeedback(
+        productPath
+          ? editingId
+            ? "Product updated and published."
+            : "Product created and published."
+          : "Product saved as a draft. Activate it to show it on the storefront."
+      );
+      setShowForm(false);
+      resetForm();
+      await loadData();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Failed to save product.");
+    } finally {
+      setSaving(false);
     }
-
-    setFeedback(editingId ? "Product updated." : "Product created.");
-    setShowForm(false);
-    resetForm();
-    await loadData();
   }
 
   async function handleDelete(id: string) {
     if (!confirm("Delete this product?")) return;
-    const res = await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
-    if (res.ok) {
+    setSavedProductPath(null);
+    try {
+      const res = await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to delete product.");
+      }
       setFeedback("Product deleted.");
       await loadData();
+    } catch (error) {
+      setFeedback(
+        error instanceof Error ? error.message : "Failed to delete product."
+      );
     }
   }
 
@@ -244,9 +294,22 @@ export function AdminProductsPanel() {
       </div>
 
       {feedback && (
-        <p className="rounded-xl border border-muted-gold/50 bg-muted-gold-soft px-4 py-2 text-xs font-semibold text-muted-gold-dark">
-          {feedback}
-        </p>
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-muted-gold/50 bg-muted-gold-soft px-4 py-2 text-xs font-semibold text-muted-gold-dark"
+        >
+          <span>{feedback}</span>
+          {savedProductPath && (
+            <Link
+              href={savedProductPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              View on storefront
+            </Link>
+          )}
+        </div>
       )}
 
       {showForm && (
@@ -261,6 +324,7 @@ export function AdminProductsPanel() {
           <div className="grid gap-4 sm:grid-cols-3">
             <input
               required
+              name="sku"
               value={sku}
               onChange={(e) => setSku(e.target.value)}
               placeholder="SKU (e.g. DRM-PPM-200)"
@@ -268,26 +332,32 @@ export function AdminProductsPanel() {
             />
             <input
               required
+              name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Product Name"
               className="rounded-xl border border-beige-border px-3 py-2 text-sm"
             />
             <select
+              required
+              name="category_id"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               className="rounded-xl border border-beige-border px-3 py-2 text-sm"
             >
               <option value="">Select Category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {categories
+                .filter((category) => category.is_active)
+                .map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
             </select>
           </div>
 
           <input
+            name="short_description"
             value={shortDesc}
             onChange={(e) => setShortDesc(e.target.value)}
             placeholder="Short description"
@@ -297,6 +367,7 @@ export function AdminProductsPanel() {
           <div className="grid gap-4 sm:grid-cols-2">
             <textarea
               rows={3}
+              name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Full description"
@@ -304,6 +375,7 @@ export function AdminProductsPanel() {
             />
             <textarea
               rows={3}
+              name="ingredients"
               value={ingredients}
               onChange={(e) => setIngredients(e.target.value)}
               placeholder="Ingredients"
@@ -311,6 +383,7 @@ export function AdminProductsPanel() {
             />
             <textarea
               rows={2}
+              name="preparation_instructions"
               value={prep}
               onChange={(e) => setPrep(e.target.value)}
               placeholder="Preparation instructions"
@@ -318,6 +391,7 @@ export function AdminProductsPanel() {
             />
             <textarea
               rows={2}
+              name="storage_instructions"
               value={storage}
               onChange={(e) => setStorage(e.target.value)}
               placeholder="Storage instructions"
@@ -336,6 +410,7 @@ export function AdminProductsPanel() {
                   <span>{uploading ? "Uploading..." : "Upload Image"}</span>
                   <input
                     type="file"
+                    name="image_upload"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     onChange={(e) => {
@@ -347,6 +422,7 @@ export function AdminProductsPanel() {
               </div>
               <textarea
                 rows={3}
+                name="images"
                 value={imagesText}
                 onChange={(e) => setImagesText(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-beige-border px-3 py-2 font-mono text-xs"
@@ -359,6 +435,7 @@ export function AdminProductsPanel() {
               </label>
               <textarea
                 rows={3}
+                name="benefits"
                 value={benefitsText}
                 onChange={(e) => setBenefitsText(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-beige-border px-3 py-2 text-xs"
@@ -370,6 +447,7 @@ export function AdminProductsPanel() {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
+                name="is_featured"
                 checked={isFeatured}
                 onChange={(e) => setIsFeatured(e.target.checked)}
               />
@@ -378,6 +456,7 @@ export function AdminProductsPanel() {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
+                name="is_best_seller"
                 checked={isBestSeller}
                 onChange={(e) => setIsBestSeller(e.target.checked)}
               />
@@ -386,6 +465,7 @@ export function AdminProductsPanel() {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
+                name="is_new_arrival"
                 checked={isNewArrival}
                 onChange={(e) => setIsNewArrival(e.target.checked)}
               />
@@ -394,6 +474,7 @@ export function AdminProductsPanel() {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
+                name="is_health_mix"
                 checked={isHealthMix}
                 onChange={(e) => setIsHealthMix(e.target.checked)}
               />
@@ -402,6 +483,7 @@ export function AdminProductsPanel() {
             <label className="flex items-center gap-1.5">
               <input
                 type="checkbox"
+                name="is_active"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
               />
@@ -411,20 +493,25 @@ export function AdminProductsPanel() {
 
           <div className="space-y-2 border-t border-beige-border pt-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase text-dark-green">
-                Weight Variants &amp; Inventory
-              </p>
+              <div>
+                <p className="text-xs font-bold uppercase text-dark-green">
+                  Weight Variants &amp; Price
+                </p>
+                <p className="mt-1 text-[11px] text-dark-green/65">
+                  Stock defaults to 50 per variant; SKU suffix is generated
+                  from weight.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() =>
                   setVariants((prev) => [
                     ...prev,
                     {
-                      weight_label: "500g",
-                      sku_suffix: "500G",
-                      original_price_inr: 499,
-                      discounted_price_inr: 449,
-                      stock_qty: 30,
+                      weight_label: "",
+                      sku_suffix: "",
+                      price_inr: "",
+                      stock_qty: 50,
                     },
                   ])
                 }
@@ -434,93 +521,58 @@ export function AdminProductsPanel() {
               </button>
             </div>
             {variants.map((v, idx) => (
-              <div key={idx} className="grid gap-2 sm:grid-cols-6">
-                <input
-                  value={v.weight_label}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? { ...item, weight_label: e.target.value }
-                          : item
+              <div
+                key={idx}
+                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <label className="block text-xs font-semibold text-dark-green">
+                  <span>Weight</span>
+                  <input
+                    required
+                    name={`variants[${idx}].weight_label`}
+                    value={v.weight_label}
+                    onChange={(e) =>
+                      setVariants((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, weight_label: e.target.value }
+                            : item
+                        )
                       )
-                    )
-                  }
-                  placeholder="Weight (200g)"
-                  className="rounded-lg border border-beige-border px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  value={v.sku_suffix}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? { ...item, sku_suffix: e.target.value }
-                          : item
+                    }
+                    placeholder="e.g. 250g"
+                    className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-dark-green">
+                  <span>Price (₹)</span>
+                  <input
+                    required
+                    name={`variants[${idx}].price_inr`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={v.price_inr}
+                    onChange={(e) =>
+                      setVariants((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, price_inr: e.target.value }
+                            : item
+                        )
                       )
-                    )
-                  }
-                  placeholder="SKU Suffix"
-                  className="rounded-lg border border-beige-border px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  value={v.original_price_inr}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? {
-                              ...item,
-                              original_price_inr: Number(e.target.value),
-                            }
-                          : item
-                      )
-                    )
-                  }
-                  placeholder="MRP ₹"
-                  className="rounded-lg border border-beige-border px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  value={v.discounted_price_inr}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? {
-                              ...item,
-                              discounted_price_inr: Number(e.target.value),
-                            }
-                          : item
-                      )
-                    )
-                  }
-                  placeholder="Sale ₹"
-                  className="rounded-lg border border-beige-border px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  value={v.stock_qty}
-                  onChange={(e) =>
-                    setVariants((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? { ...item, stock_qty: Number(e.target.value) }
-                          : item
-                      )
-                    )
-                  }
-                  placeholder="Stock"
-                  className="rounded-lg border border-beige-border px-2.5 py-1.5 text-xs"
-                />
+                    }
+                    placeholder="Enter price"
+                    className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
+                  />
+                </label>
                 {variants.length > 1 && (
                   <button
                     type="button"
                     onClick={() =>
                       setVariants((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="text-xs text-red-600 underline"
+                    className="text-left text-xs text-red-600 underline sm:col-span-2 lg:col-span-1"
                   >
                     Remove
                   </button>
@@ -531,20 +583,26 @@ export function AdminProductsPanel() {
 
           <button
             type="submit"
-            className="rounded-full bg-deep-green px-6 py-2.5 text-xs font-semibold text-warm-ivory hover:bg-deep-green-hover"
+            disabled={saving}
+            className="rounded-full bg-deep-green px-6 py-2.5 text-xs font-semibold text-warm-ivory hover:bg-deep-green-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {editingId ? "Save Changes" : "Create Product"}
+            {saving
+              ? "Saving..."
+              : editingId
+                ? "Save Changes"
+                : "Create Product"}
           </button>
         </form>
       )}
 
       <div className="overflow-x-auto rounded-2xl border border-beige-border bg-card-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="border-b border-beige-border bg-natural-beige/70 text-xs uppercase text-dark-green">
             <tr>
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">SKU</th>
-              <th className="px-4 py-3">Variants &amp; Stock</th>
+              <th className="px-4 py-3">Price</th>
+              <th className="px-4 py-3">Weight Variants &amp; Inventory</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Actions</th>
             </tr>
@@ -552,13 +610,13 @@ export function AdminProductsPanel() {
           <tbody className="divide-y divide-natural-beige">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center">
+                <td colSpan={6} className="px-4 py-8 text-center">
                   Loading products...
                 </td>
               </tr>
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center">
+                <td colSpan={6} className="px-4 py-8 text-center">
                   No products yet. Add your first product above.
                 </td>
               </tr>
@@ -570,12 +628,27 @@ export function AdminProductsPanel() {
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">{p.sku}</td>
                   <td className="px-4 py-3 text-xs">
-                    {(p.variants ?? []).map((v) => (
-                      <div key={v.id}>
-                        {v.weight_label}: ₹{v.discounted_price_inr} (Stock:{" "}
-                        {v.stock_qty})
-                      </div>
-                    ))}
+                    {(p.variants ?? []).length > 0
+                      ? p.variants.map((v) => (
+                          <div key={v.id} className="whitespace-nowrap">
+                            <span>₹{v.discounted_price_inr}</span>
+                            {v.original_price_inr > v.discounted_price_inr && (
+                              <span className="ml-1 text-dark-green/50 line-through">
+                                ₹{v.original_price_inr}
+                              </span>
+                            )}
+                          </div>
+                        ))
+                      : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {(p.variants ?? []).length > 0
+                      ? p.variants.map((v) => (
+                          <div key={v.id} className="whitespace-nowrap">
+                            {v.weight_label} · Stock: {v.stock_qty}
+                          </div>
+                        ))
+                      : "—"}
                   </td>
                   <td className="px-4 py-3 text-xs">
                     {p.is_active ? "Active" : "Draft"}

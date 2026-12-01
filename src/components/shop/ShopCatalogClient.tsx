@@ -31,6 +31,7 @@ export function ShopCatalogClient({
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [total, setTotal] = useState(initialTotal);
   const [loading, setLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const [category, setCategory] = useState(initialFilters.category || "all");
   const [search, setSearch] = useState(initialFilters.search || "");
@@ -49,6 +50,7 @@ export function ShopCatalogClient({
   const fetchCatalog = useCallback(
     async (targetPage: number) => {
       setLoading(true);
+      setCatalogError(null);
       try {
         const params = new URLSearchParams();
         if (category !== "all") params.set("category", category);
@@ -65,9 +67,18 @@ export function ShopCatalogClient({
         const data = (await res.json()) as {
           products?: Product[];
           total?: number;
+          error?: string;
         };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Unable to load products.");
+        }
         setProducts(data.products ?? []);
         setTotal(data.total ?? 0);
+        setCatalogError(null);
+      } catch (error) {
+        setCatalogError(
+          error instanceof Error ? error.message : "Unable to load products."
+        );
       } finally {
         setLoading(false);
       }
@@ -76,7 +87,7 @@ export function ShopCatalogClient({
   );
 
   useEffect(() => {
-    fetchCatalog(page);
+    void Promise.resolve().then(() => fetchCatalog(page));
   }, [fetchCatalog, page]);
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -264,7 +275,19 @@ export function ShopCatalogClient({
             </div>
           </div>
 
-          {loading ? (
+          {catalogError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+              <p className="text-sm text-red-700">{catalogError}</p>
+              <button
+                type="button"
+                onClick={() => fetchCatalog(page)}
+                disabled={loading}
+                className="mt-4 rounded-full border border-red-300 px-4 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+              >
+                {loading ? "Retrying..." : "Try Again"}
+              </button>
+            </div>
+          ) : loading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((n) => (
                 <div

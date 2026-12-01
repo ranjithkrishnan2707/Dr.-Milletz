@@ -1,20 +1,43 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useCallback, type FormEvent } from "react";
 import type { SiteSettings } from "@/types/ecommerce";
 
 export function AdminSettingsPanel() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/settings");
+      const data = (await response.json()) as {
+        settings?: SiteSettings;
+        error?: string;
+      };
+      if (!response.ok || !data.settings) {
+        throw new Error(data.error ?? "Unable to load site settings.");
+      }
+      setSettings(data.settings);
+    } catch (error) {
+      setMsg(
+        error instanceof Error ? error.message : "Unable to load site settings."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetch("/api/admin/settings")
-      .then((r) => r.json())
-      .then((d: { settings?: SiteSettings }) => {
-        if (d.settings) setSettings(d.settings);
-      });
-  }, []);
+    void Promise.resolve().then(loadSettings);
+  }, [loadSettings]);
+
+  async function handleRetryLoad() {
+    setLoading(true);
+    setMsg(null);
+    await loadSettings();
+  }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -27,11 +50,13 @@ export function AdminSettingsPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-      if (res.ok) {
-        setMsg("Website settings & shipping configuration saved.");
-      } else {
-        setMsg("Failed to save settings.");
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to save settings.");
       }
+      setMsg("Website settings & shipping configuration saved.");
+    } catch (error) {
+      setMsg(error instanceof Error ? error.message : "Failed to save settings.");
     } finally {
       setSaving(false);
     }
@@ -40,7 +65,16 @@ export function AdminSettingsPanel() {
   if (!settings) {
     return (
       <div className="rounded-2xl border border-beige-border bg-card-white p-6 text-sm">
-        Loading site settings...
+        <p>{loading ? "Loading site settings..." : msg}</p>
+        {!loading && (
+          <button
+            type="button"
+            onClick={handleRetryLoad}
+            className="mt-3 rounded-full border border-beige-border px-4 py-2 text-xs font-semibold text-dark-green"
+          >
+            Try Again
+          </button>
+        )}
       </div>
     );
   }

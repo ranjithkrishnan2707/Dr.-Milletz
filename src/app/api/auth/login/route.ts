@@ -1,10 +1,21 @@
 import { NextResponse } from "next/server";
 import { signAdminSession, ADMIN_SESSION_COOKIE } from "@/lib/mongodb/session";
 import { isMongoConfigured } from "@/lib/mongodb/config";
+import {
+  getMongoConnectionError,
+  getMongoDb,
+} from "@/lib/mongodb/client";
 
 export async function POST(request: Request) {
   if (!isMongoConfigured()) {
     return NextResponse.json({ error: "MongoDB is not configured" }, { status: 503 });
+  }
+
+  if (!(await getMongoDb())) {
+    return NextResponse.json(
+      { error: getMongoConnectionError() ?? "Could not connect to MongoDB" },
+      { status: 503 }
+    );
   }
 
   let body: unknown;

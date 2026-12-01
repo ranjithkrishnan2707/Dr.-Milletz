@@ -8,7 +8,7 @@ interface SiteFooterProps {
 }
 
 export function SiteFooter({ settings }: SiteFooterProps) {
-  const email = settings?.contact_email ?? "Spicysamayal.com";
+  const email = settings?.contact_email ?? "sujithranehrudoss@gmail.com";
   const phone = settings?.contact_phone ?? "+91 72007 90247";
   const address = settings?.business_address ?? "Hosur, Tamil Nadu, India";
 

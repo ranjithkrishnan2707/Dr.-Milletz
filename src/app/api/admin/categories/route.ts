@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { createAdminClient } from "@/lib/mongodb/admin";
 import { requireAdmin, recordAuditLog } from "@/lib/security/admin-auth";
-import { categoryInputSchema } from "@/lib/security/validators";
+import { categoryCreateInputSchema } from "@/lib/security/validators";
 import { sanitizeText, slugify } from "@/lib/security/sanitize";
 
 export async function GET() {
@@ -25,7 +25,9 @@ export async function POST(request: Request) {
   const admin = await requireAdmin();
   if (!admin) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const parsed = categoryInputSchema.safeParse(await request.json().catch(() => null));
+  const parsed = categoryCreateInputSchema.safeParse(
+    await request.json().catch(() => null)
+  );
   if (!parsed.success) {
     return Response.json(
       { error: parsed.error.issues[0]?.message ?? "Invalid category" },
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
       name: sanitizeText(c.name, 100),
       slug: slugify(c.slug ?? c.name),
       description: sanitizeText(c.description ?? "", 400),
-      image_url: c.image_url ?? null,
+      image_url: c.image_url,
       sort_order: c.sort_order,
       is_active: c.is_active,
     })
