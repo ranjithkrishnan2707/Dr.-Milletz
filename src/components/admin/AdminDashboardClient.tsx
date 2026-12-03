@@ -17,6 +17,7 @@ import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { AdminCatalogToolsPanel } from "@/components/admin/AdminCatalogToolsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
+import { AdminCredentialsPanel } from "@/components/admin/AdminCredentialsPanel";
 import type { AuditLog, SyncJob } from "@/types/ecommerce";
 
 interface OverviewResponse {
@@ -43,6 +44,7 @@ type AdminTab = "overview" | "orders" | "products" | "catalog" | "settings";
 
 export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const router = useRouter();
+  const [currentAdminEmail, setCurrentAdminEmail] = useState(adminEmail);
   const [tab, setTab] = useState<AdminTab>("overview");
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -151,7 +153,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             Manage customer orders, products, inventory, and store settings.
           </p>
           <p className="mt-1 text-xs text-dark-green/70">
-            Signed in as {adminEmail}
+            Signed in as {currentAdminEmail}
           </p>
         </div>
 
@@ -332,7 +334,15 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         {tab === "orders" && <AdminOrdersPanel />}
         {tab === "products" && <AdminProductsPanel />}
         {tab === "catalog" && <AdminCatalogToolsPanel />}
-        {tab === "settings" && <AdminSettingsPanel />}
+        {tab === "settings" && (
+          <div className="space-y-6">
+            <AdminSettingsPanel />
+            <AdminCredentialsPanel
+              adminEmail={currentAdminEmail}
+              onCredentialsUpdated={setCurrentAdminEmail}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

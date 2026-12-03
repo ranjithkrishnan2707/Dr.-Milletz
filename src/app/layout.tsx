@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { CartProvider } from "@/components/providers/CartProvider";
 import { CartDrawer } from "@/components/layout/CartDrawer";
+import { FloatingContactActions } from "@/components/layout/FloatingContactActions";
 import { getSiteSettings } from "@/lib/db/catalog";
 
 export const instant = false;
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         >
           {children}
           <CartDrawer />
+          <FloatingContactActions settings={settings} />
         </CartProvider>
       </body>
     </html>

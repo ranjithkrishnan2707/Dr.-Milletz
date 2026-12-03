@@ -495,11 +495,11 @@ export function AdminProductsPanel() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold uppercase text-dark-green">
-                  Weight Variants &amp; Price
+                  Weight Variants, Price &amp; Stock
                 </p>
                 <p className="mt-1 text-[11px] text-dark-green/65">
-                  Stock defaults to 50 per variant; SKU suffix is generated
-                  from weight.
+                  Set a price and available stock for each weight. Stock starts
+                  at 50; SKU suffix is generated from weight.
                 </p>
               </div>
               <button
@@ -523,7 +523,7 @@ export function AdminProductsPanel() {
             {variants.map((v, idx) => (
               <div
                 key={idx}
-                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
               >
                 <label className="block text-xs font-semibold text-dark-green">
                   <span>Weight</span>
@@ -563,6 +563,30 @@ export function AdminProductsPanel() {
                       )
                     }
                     placeholder="Enter price"
+                    className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-dark-green">
+                  <span>Stock quantity</span>
+                  <input
+                    required
+                    name={`variants[${idx}].stock_qty`}
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={v.stock_qty}
+                    onChange={(e) =>
+                      setVariants((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? {
+                                ...item,
+                                stock_qty: Number(e.target.value),
+                              }
+                            : item
+                        )
+                      )
+                    }
                     className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
                   />
                 </label>

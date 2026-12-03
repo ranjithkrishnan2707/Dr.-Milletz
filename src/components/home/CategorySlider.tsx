@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
 import type { Category } from "@/types/ecommerce";
 
 const FALLBACK_CATEGORIES: Category[] = [
@@ -158,6 +158,20 @@ export function CategorySlider({ categories }: CategorySliderProps) {
           aria-label="Product categories"
           className="flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
         >
+          <Link
+            href="/shop"
+            className="group flex w-[104px] shrink-0 snap-start flex-col items-center text-center sm:w-32 md:w-36"
+          >
+            <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border border-beige-border bg-natural-beige shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-md">
+              <ShoppingBag
+                aria-hidden="true"
+                className="h-10 w-10 text-deep-green sm:h-12 sm:w-12"
+              />
+            </span>
+            <span className="mt-3 text-xs font-semibold leading-snug text-dark-green transition-colors group-hover:text-muted-gold-dark sm:mt-4 sm:text-sm">
+              Shop All
+            </span>
+          </Link>
           {visibleCategories.map((category, index) => {
             const image =
               category.image_url ||

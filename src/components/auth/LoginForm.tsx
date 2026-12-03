@@ -5,18 +5,12 @@ import { useRouter } from "next/navigation";
 
 interface LoginFormProps {
   mongoConfigured: boolean;
-  defaultEmail?: string;
-  defaultPassword?: string;
 }
 
-export function LoginForm({
-  mongoConfigured,
-  defaultEmail = "",
-  defaultPassword = "",
-}: LoginFormProps) {
+export function LoginForm({ mongoConfigured }: LoginFormProps) {
   const router = useRouter();
-  const [email, setEmail] = useState(defaultEmail);
-  const [password, setPassword] = useState(defaultPassword);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,7 +76,7 @@ export function LoginForm({
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="admin@drmilletz.com"
+          placeholder="Enter your admin email"
           className="mt-1.5 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm text-dark-green placeholder:text-dark-green/40 focus:border-deep-green focus:outline-none focus:ring-2 focus:ring-muted-gold/40"
         />
       </div>

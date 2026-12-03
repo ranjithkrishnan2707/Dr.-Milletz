@@ -2,12 +2,24 @@ import crypto from "node:crypto";
 
 export const ADMIN_SESSION_COOKIE = "drmillets_admin_session";
 
-export function signAdminSession(email: string): string {
+export interface AdminSession {
+  email: string;
+  credentialVersion: number;
+}
+
+export function signAdminSession(
+  email: string,
+  credentialVersion = 0
+): string {
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
   if (!secret) throw new Error("ADMIN_SESSION_SECRET is not configured");
 
   const payload = Buffer.from(
-    JSON.stringify({ email, exp: Date.now() + 12 * 60 * 60 * 1000 })
+    JSON.stringify({
+      email,
+      credentialVersion,
+      exp: Date.now() + 12 * 60 * 60 * 1000,
+    })
   ).toString("base64url");
   const signature = crypto
     .createHmac("sha256", secret)
@@ -16,7 +28,9 @@ export function signAdminSession(email: string): string {
   return `${payload}.${signature}`;
 }
 
-export function verifyAdminSession(token: string | undefined): string | null {
+export function verifyAdminSession(
+  token: string | undefined
+): AdminSession | null {
   if (!token) return null;
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
   if (!secret) return null;
@@ -27,14 +41,30 @@ export function verifyAdminSession(token: string | undefined): string | null {
     .createHmac("sha256", secret)
     .update(payload)
     .digest("base64url");
-  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+  const providedSignature = Buffer.from(signature);
+  const expectedSignature = Buffer.from(expected);
+  if (
+    providedSignature.length !== expectedSignature.length ||
+    !crypto.timingSafeEqual(providedSignature, expectedSignature)
+  ) {
     return null;
   }
 
   try {
     const session = JSON.parse(Buffer.from(payload, "base64url").toString());
-    if (!session.email || Number(session.exp) <= Date.now()) return null;
-    return String(session.email);
+    const credentialVersion = Number(session.credentialVersion ?? 0);
+    const expiresAt = Number(session.exp);
+    if (
+      typeof session.email !== "string" ||
+      !session.email ||
+      !Number.isSafeInteger(expiresAt) ||
+      expiresAt <= Date.now() ||
+      !Number.isSafeInteger(credentialVersion) ||
+      credentialVersion < 0
+    ) {
+      return null;
+    }
+    return { email: session.email, credentialVersion };
   } catch {
     return null;
   }

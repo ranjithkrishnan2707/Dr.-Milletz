@@ -32,3 +32,15 @@ Brand storefront foundation and admin scaffold built with **Next.js + TypeScript
    ```bash
    npm run dev
    ```
+
+## Add Ragi Choco Malt
+
+With MongoDB configured in `.env.local`, run:
+
+```bash
+npm run add:ragi-choco-malt
+```
+
+This adds the 200g product at ₹250 with the supplied product images. The initial
+stock is zero; set the actual inventory in Admin > Products before selling.
+Running the command again will not duplicate or overwrite an existing product.

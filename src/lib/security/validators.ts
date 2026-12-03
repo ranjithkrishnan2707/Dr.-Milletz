@@ -39,9 +39,38 @@ export const orderTrackSchema = z.object({
   mobile: z.string().trim().min(10).max(16),
 });
 
-export const orderStatusUpdateSchema = z.object({
-  status: z.enum(ORDER_STATUSES as unknown as [string, ...string[]]),
+export const signInSchema = z.object({
+  email: z.string().trim().email().max(160),
+  password: z.string().min(1).max(256),
 });
+
+export const adminCredentialUpdateSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  email: z.string().trim().email().max(160),
+  newPassword: z.string().min(12).max(128).optional(),
+});
+
+export const adminAccountCreateSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(12).max(128),
+});
+
+export const adminAccountDeleteSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  id: z.string().trim().min(1).max(100),
+});
+
+export const orderUpdateSchema = z
+  .object({
+    status: z.enum(ORDER_STATUSES as unknown as [string, ...string[]]).optional(),
+    tracking_number: z.string().trim().max(120).optional(),
+  })
+  .refine(
+    (update) =>
+      update.status !== undefined || update.tracking_number !== undefined,
+    { message: "Provide an order status or tracking number." }
+  );
 
 export const productVariantInputSchema = z.object({
   id: z.string().uuid().optional(),

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "add:ragi-choco-malt": "node --env-file=.env.local scripts/add-ragi-choco-malt.mjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

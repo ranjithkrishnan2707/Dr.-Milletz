@@ -156,6 +156,24 @@ export function TrackOrderClient({
             </div>
           )}
 
+          <div className="mt-6 rounded-xl border border-beige-border bg-warm-ivory/60 p-4">
+            <h2 className="font-serif text-lg font-bold text-dark-green">
+              Shipment Tracking
+            </h2>
+            <p className="mt-2 text-xs font-semibold uppercase text-dark-green/60">
+              Tracking Number
+            </p>
+            {order.tracking_number ? (
+              <p className="mt-1 break-all font-mono text-sm font-bold text-dark-green">
+                {order.tracking_number}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-dark-green/75">
+                Tracking number will be available once your order is shipped.
+              </p>
+            )}
+          </div>
+
           <div className="mt-6 grid gap-6 border-t border-beige-border pt-6 md:grid-cols-2">
             <div>
               <h2 className="font-serif text-lg font-bold text-dark-green">

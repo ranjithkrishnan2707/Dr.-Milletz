@@ -7,8 +7,8 @@ NEXT_PUBLIC_SITE_URL=https://drmilletz.com
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/
 MONGODB_DB=drmillets
 ADMIN_SESSION_SECRET=replace-with-a-long-random-secret
-TEMP_ADMIN_EMAIL=ranjithkrishnan2707@gmail.com
-TEMP_ADMIN_PASSWORD=123456
+TEMP_ADMIN_EMAIL=admin@example.com
+TEMP_ADMIN_PASSWORD=replace-with-a-unique-password
 
 # Optional Google Sheets Sync Webhook / Service Account
 GOOGLE_SHEETS_SPREADSHEET_ID=
@@ -24,6 +24,8 @@ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
 3. Set a unique `ADMIN_SESSION_SECRET`.
 4. Set the temporary local admin email and password.
 5. Restart the application and sign in from `/login`.
+6. In Admin > Store Settings > Admin Login & Password, replace the bootstrap credentials. The new password is stored as a salted hash, and this signs out other active sessions.
+7. Manage additional accounts in Registered Admin Emails. Admins must re-enter their current password to add or remove accounts; the signed-in and final admin accounts cannot be deleted.
 
 ## 3. Hosting, CDN & Security (Vercel + Cloudflare)
 

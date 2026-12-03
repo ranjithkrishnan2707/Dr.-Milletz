@@ -12,6 +12,8 @@ export function AdminOrdersPanel() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [savingTracking, setSavingTracking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -66,6 +68,68 @@ export function AdminOrdersPanel() {
           : "Failed to update order status"
       );
     }
+  }
+
+  async function handleTrackingNumberSave() {
+    if (!selectedOrder) return;
+
+    const orderId = selectedOrder.id;
+    setMessage(null);
+    setSavingTracking(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tracking_number: trackingNumber }),
+      });
+      const data = (await res.json()) as { order?: Order; error?: string };
+      if (!res.ok || !data.order) {
+        throw new Error(data.error ?? "Failed to save tracking number.");
+      }
+
+      const updatedOrder = data.order;
+      const savedTrackingNumber = updatedOrder.tracking_number ?? null;
+      setSelectedOrder((current) =>
+        current?.id === orderId
+          ? {
+              ...current,
+              tracking_number: savedTrackingNumber,
+              status: updatedOrder.status,
+            }
+          : current
+      );
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === orderId
+            ? {
+                ...order,
+                tracking_number: savedTrackingNumber,
+                status: updatedOrder.status,
+              }
+            : order
+        )
+      );
+      setTrackingNumber(savedTrackingNumber ?? "");
+      setMessage(
+        savedTrackingNumber
+          ? "Tracking number saved."
+          : "Tracking number cleared."
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Failed to save tracking number."
+      );
+    } finally {
+      setSavingTracking(false);
+    }
+  }
+
+  function toggleOrderDetails(order: Order) {
+    const nextOrder = selectedOrder?.id === order.id ? null : order;
+    setSelectedOrder(nextOrder);
+    setTrackingNumber(nextOrder?.tracking_number ?? "");
   }
 
   const exportParams = new URLSearchParams({ type: "orders" });
@@ -169,6 +233,7 @@ export function AdminOrdersPanel() {
           <thead className="border-b border-beige-border bg-natural-beige/70 text-xs uppercase text-dark-green">
             <tr>
               <th className="px-4 py-3">Order ID</th>
+              <th className="px-4 py-3">Tracking No.</th>
               <th className="px-4 py-3">Date</th>
               <th className="px-4 py-3">Customer</th>
               <th className="px-4 py-3">Total</th>
@@ -180,19 +245,19 @@ export function AdminOrdersPanel() {
           <tbody className="divide-y divide-natural-beige">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-dark-green/60">
+                <td colSpan={8} className="px-4 py-8 text-center text-dark-green/60">
                   Loading orders...
                 </td>
               </tr>
             ) : loadError ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-red-700">
+                <td colSpan={8} className="px-4 py-8 text-center text-red-700">
                   Could not load orders.
                 </td>
               </tr>
             ) : orders.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-dark-green/60">
+                <td colSpan={8} className="px-4 py-8 text-center text-dark-green/60">
                   No orders matched your filters.
                 </td>
               </tr>
@@ -201,6 +266,9 @@ export function AdminOrdersPanel() {
                 <tr key={order.id} className="hover:bg-warm-ivory/40">
                   <td className="px-4 py-3 font-mono text-xs font-bold text-dark-green">
                     {order.order_number}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-dark-green/75">
+                    {order.tracking_number || "—"}
                   </td>
                   <td className="px-4 py-3 text-xs text-dark-green/75">
                     {new Date(order.created_at).toLocaleDateString("en-IN")}
@@ -250,11 +318,7 @@ export function AdminOrdersPanel() {
                   <td className="px-4 py-3">
                     <button
                       type="button"
-                      onClick={() =>
-                        setSelectedOrder(
-                          selectedOrder?.id === order.id ? null : order
-                        )
-                      }
+                      onClick={() => toggleOrderDetails(order)}
                       className="text-xs font-semibold text-deep-green underline"
                     >
                       {selectedOrder?.id === order.id ? "Hide" : "View"}
@@ -272,6 +336,38 @@ export function AdminOrdersPanel() {
           <h3 className="font-serif text-lg font-bold text-dark-green">
             Order {selectedOrder.order_number} Details
           </h3>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleTrackingNumberSave();
+            }}
+            className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
+          >
+            <div>
+              <label
+                htmlFor={`tracking-number-${selectedOrder.id}`}
+                className="text-xs font-semibold uppercase text-dark-green/75"
+              >
+                Carrier Tracking Number
+              </label>
+              <input
+                id={`tracking-number-${selectedOrder.id}`}
+                type="text"
+                maxLength={120}
+                value={trackingNumber}
+                onChange={(event) => setTrackingNumber(event.target.value)}
+                placeholder="Enter carrier tracking number"
+                className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingTracking}
+              className="rounded-full bg-deep-green px-5 py-2.5 text-xs font-semibold text-warm-ivory hover:bg-deep-green-hover disabled:opacity-50"
+            >
+              {savingTracking ? "Saving..." : "Save Tracking Number"}
+            </button>
+          </form>
           <div className="mt-3 grid gap-4 text-sm md:grid-cols-2">
             <div>
               <p className="font-semibold">Customer &amp; Address</p>

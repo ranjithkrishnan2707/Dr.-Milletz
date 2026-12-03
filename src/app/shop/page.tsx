@@ -42,6 +42,7 @@ async function ShopContent({
         bestSeller,
         newArrival,
         healthMix,
+        all: category === "all",
         sort:
           sort === "price_asc" ||
           sort === "price_desc" ||

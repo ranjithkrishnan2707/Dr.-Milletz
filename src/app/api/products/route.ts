@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
   const bestSeller = searchParams.get("bestSeller") === "true";
   const newArrival = searchParams.get("newArrival") === "true";
   const healthMix = searchParams.get("healthMix") === "true";
+  const all = searchParams.get("all") === "true";
   const sortParam = searchParams.get("sort");
   const page = Number(searchParams.get("page") ?? "1") || 1;
   const limit = Number(searchParams.get("limit") ?? "12") || 12;
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
     bestSeller,
     newArrival,
     healthMix,
+    all,
     sort,
     page,
     limit,

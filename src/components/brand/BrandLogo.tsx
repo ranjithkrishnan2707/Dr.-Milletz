@@ -30,7 +30,7 @@ export function BrandLogo({
         alt="Dr. Milletz — Gift From Mother Nature"
         width={1024}
         height={584}
-        priority={priority}
+        loading={priority ? "eager" : "lazy"}
         className={
           isHero
             ? "h-24 w-auto object-contain sm:h-32 md:h-36"

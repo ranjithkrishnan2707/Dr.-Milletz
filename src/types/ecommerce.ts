@@ -188,6 +188,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   order_number: string;
+  tracking_number?: string | null;
   customer_name: string;
   customer_mobile: string;
   customer_email: string;

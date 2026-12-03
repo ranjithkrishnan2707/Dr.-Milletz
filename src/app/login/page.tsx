@@ -6,8 +6,6 @@ import { isMongoConfigured } from "@/lib/mongodb/config";
 
 export default function LoginPage() {
   const mongoConfigured = isMongoConfigured();
-  const temporaryEmail = process.env.TEMP_ADMIN_EMAIL?.trim() ?? "";
-  const temporaryPassword = process.env.TEMP_ADMIN_PASSWORD?.trim() ?? "";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -26,8 +24,6 @@ export default function LoginPage() {
 
           <LoginForm
             mongoConfigured={mongoConfigured}
-            defaultEmail={temporaryEmail}
-            defaultPassword={temporaryPassword}
           />
         </div>
       </main>

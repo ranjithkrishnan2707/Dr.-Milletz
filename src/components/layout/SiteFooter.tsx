@@ -15,7 +15,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
   return (
     <footer className="mt-auto border-t border-muted-gold/35 bg-dark-forest text-warm-ivory">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center">
               <BrandLogo variant="compact" />
@@ -39,56 +39,6 @@ export function SiteFooter({ settings }: SiteFooterProps) {
                 <span>{address}</span>
               </p>
             </div>
-          </div>
-
-          <div>
-            <h3 className="font-serif text-base font-bold text-muted-gold">
-              Shop Categories
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-warm-ivory/80">
-              <li>
-                <Link href="/shop" className="hover:text-muted-gold">
-                  Shop All Products
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop?category=health-mix"
-                  className="hover:text-muted-gold"
-                >
-                  Health Mix
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop?category=millet-products"
-                  className="hover:text-muted-gold"
-                >
-                  Millet Products
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop?category=malt-products"
-                  className="hover:text-muted-gold"
-                >
-                  Malt Products
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop?category=masala-products"
-                  className="hover:text-muted-gold"
-                >
-                  Masala Products
-                </Link>
-              </li>
-              <li>
-                <Link href="/combos" className="hover:text-muted-gold">
-                  Combo Offers
-                </Link>
-              </li>
-            </ul>
           </div>
 
           <div>

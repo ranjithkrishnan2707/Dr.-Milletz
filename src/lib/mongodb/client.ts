@@ -6,7 +6,7 @@ import { getMongoEnv, isMongoConfigured } from "./config";
 let clientPromise: Promise<MongoClient> | null = null;
 let clientConnectionError: string | null = null;
 
-export async function getMongoDb(): Promise<Db | null> {
+export async function getMongoClient(): Promise<MongoClient | null> {
   const env = getMongoEnv();
   if (!env) {
     clientConnectionError = "MongoDB is not configured";
@@ -21,7 +21,7 @@ export async function getMongoDb(): Promise<Db | null> {
     }
     const client = await clientPromise;
     clientConnectionError = null;
-    return client.db(env.dbName);
+    return client;
   } catch (error) {
     clientPromise = null;
     console.error("[mongodb] Connection failed", error);
@@ -32,6 +32,16 @@ export async function getMongoDb(): Promise<Db | null> {
       : "Unable to connect to MongoDB. Check the connection settings and network access.";
     return null;
   }
+}
+
+export async function getMongoDb(): Promise<Db | null> {
+  const env = getMongoEnv();
+  if (!env) {
+    clientConnectionError = "MongoDB is not configured";
+    return null;
+  }
+  const client = await getMongoClient();
+  return client?.db(env.dbName) ?? null;
 }
 
 export function getMongoConnectionError(): string | null {

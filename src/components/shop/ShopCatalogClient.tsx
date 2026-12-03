@@ -54,6 +54,7 @@ export function ShopCatalogClient({
       try {
         const params = new URLSearchParams();
         if (category !== "all") params.set("category", category);
+        else params.set("all", "true");
         if (search.trim()) params.set("search", search.trim());
         if (maxPrice) params.set("maxPrice", maxPrice);
         if (inStockOnly) params.set("inStock", "true");
@@ -90,20 +91,31 @@ export function ShopCatalogClient({
     void Promise.resolve().then(() => fetchCatalog(page));
   }, [fetchCatalog, page]);
 
-  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const totalPages =
+    category === "all" ? 1 : Math.max(1, Math.ceil(total / limit));
+  const selectedCategory = categories.find((item) => item.slug === category);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8 border-b border-beige-border pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-gold-dark">
-          Dr. Milletz Store
+          {category === "all" ? "Dr. Milletz Store" : "Shop by Category"}
         </p>
         <h1 className="mt-1 font-serif text-3xl font-bold text-dark-green sm:text-4xl">
-          Product Catalogue
+          {category === "all"
+            ? "Product Catalogue"
+            : selectedCategory?.name ?? "Products"}
         </h1>
-        <p className="mt-2 text-sm text-dark-green/75">
-          Explore homemade health mixes, millet staples, malts, and spice blends.
-        </p>
+        {category === "all" ? (
+          <p className="mt-2 text-sm text-dark-green/75">
+            Explore homemade health mixes, millet staples, malts, and spice
+            blends.
+          </p>
+        ) : selectedCategory?.description ? (
+          <p className="mt-2 text-sm text-dark-green/75">
+            {selectedCategory.description}
+          </p>
+        ) : null}
       </div>
 
       {!dbConnected && (

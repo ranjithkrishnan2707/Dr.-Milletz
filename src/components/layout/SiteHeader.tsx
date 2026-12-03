@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type FC } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown,
+  ArrowLeft,
   Menu,
   Search,
   ShoppingBag,
@@ -18,31 +18,26 @@ interface SiteHeaderProps {
   categories?: Category[];
 }
 
-const DEFAULT_CATEGORIES = [
-  { name: "Health Mix", slug: "health-mix" },
-  { name: "Millet Products", slug: "millet-products" },
-  { name: "Malt Products", slug: "malt-products" },
-  { name: "Traditional Food Products", slug: "traditional-food-products" },
-  { name: "Masala Products", slug: "masala-products" },
-];
-
-export function SiteHeader({ categories }: SiteHeaderProps) {
+export const SiteHeader: FC<SiteHeaderProps> = () => {
   const router = useRouter();
   const { itemCount, openDrawer } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
 
-  const navCategories =
-    categories && categories.length > 0 ? categories : DEFAULT_CATEGORIES;
+  function handleBack() {
+    if (window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push("/");
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSearchOpen(false);
         setMobileOpen(false);
-        setCategoryMenuOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -70,6 +65,16 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
 
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Go back to previous page"
+            title="Back"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-warm-ivory/20 text-warm-ivory transition-colors hover:border-muted-gold hover:text-muted-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
+          >
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          </button>
+
           <Link
             href="/"
             aria-label="Dr. Milletz Home"
@@ -88,52 +93,6 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
             className="text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
           >
             Home
-          </Link>
-          <Link
-            href="/shop"
-            className="text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
-          >
-            Shop All
-          </Link>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setCategoryMenuOpen((v) => !v)}
-              aria-expanded={categoryMenuOpen}
-              aria-controls="desktop-category-menu"
-              className="inline-flex items-center gap-1 text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
-            >
-              <span>Categories</span>
-              <ChevronDown className="h-4 w-4" />
-            </button>
-
-            {categoryMenuOpen && (
-              <div
-                id="desktop-category-menu"
-                className="absolute left-0 top-full z-50 w-64 pt-2"
-              >
-                <div className="rounded-xl border border-beige-border bg-card-white p-2 text-dark-green shadow-xl">
-                  {navCategories.map((cat) => (
-                    <Link
-                      key={cat.slug}
-                      href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                      onClick={() => setCategoryMenuOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-natural-beige"
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <Link
-            href="/combos"
-            className="text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
-          >
-            Combo Offers
           </Link>
           <Link
             href="/track-order"
@@ -216,30 +175,6 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
               Home
             </Link>
             <Link
-              href="/shop"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 font-medium hover:bg-white/10"
-            >
-              Shop All
-            </Link>
-            {navCategories.map((cat) => (
-              <Link
-                key={cat.slug}
-                href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-5 py-1.5 text-warm-ivory/80 hover:bg-white/10"
-              >
-                {cat.name}
-              </Link>
-            ))}
-            <Link
-              href="/combos"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 font-medium hover:bg-white/10"
-            >
-              Combo Offers
-            </Link>
-            <Link
               href="/track-order"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 font-medium hover:bg-white/10"
@@ -265,4 +200,4 @@ export function SiteHeader({ categories }: SiteHeaderProps) {
       )}
     </header>
   );
-}
+};

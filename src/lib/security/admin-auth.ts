@@ -1,9 +1,15 @@
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/mongodb/admin";
+import { getMongoDb } from "@/lib/mongodb/client";
 import {
   ADMIN_SESSION_COOKIE,
   verifyAdminSession,
 } from "@/lib/mongodb/session";
+import {
+  countStoredAdminCredentials,
+  getBootstrapAdminCredentials,
+  getStoredAdminCredentialByEmail,
+} from "@/lib/security/admin-credentials";
 
 export interface AuthenticatedAdmin {
   id: string;
@@ -15,11 +21,34 @@ export interface AuthenticatedAdmin {
  */
 export async function requireAdmin(): Promise<AuthenticatedAdmin | null> {
   const cookieStore = await cookies();
-  const email = verifyAdminSession(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
-  if (!email) return null;
+  const session = verifyAdminSession(
+    cookieStore.get(ADMIN_SESSION_COOKIE)?.value
+  );
+  if (!session) return null;
   const adminClient = createAdminClient();
   if (!adminClient) return null;
-  return { id: "local-admin", email };
+
+  const db = await getMongoDb();
+  if (!db) return null;
+  const credential = await getStoredAdminCredentialByEmail(db, session.email);
+  if (credential) {
+    if (session.credentialVersion !== credential.session_version) {
+      return null;
+    }
+    return { id: credential.id, email: credential.email };
+  }
+
+  if ((await countStoredAdminCredentials(db)) !== 0) return null;
+
+  const bootstrap = getBootstrapAdminCredentials();
+  if (
+    !bootstrap ||
+    session.email !== bootstrap.email ||
+    session.credentialVersion !== 0
+  ) {
+    return null;
+  }
+  return { id: "bootstrap", email: bootstrap.email };
 }
 
 /**
