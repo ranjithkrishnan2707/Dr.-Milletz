@@ -29,8 +29,9 @@ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
 2. Add the cluster URI and database name to `.env.local`.
 3. Set a unique `ADMIN_SESSION_SECRET`.
 4. For first-time setup, set a unique `TEMP_ADMIN_EMAIL` and
-   `TEMP_ADMIN_PASSWORD` in the server-side environment. Do not use a sample
-   password or commit the value.
+   `TEMP_ADMIN_PASSWORD` in the server-side environment. In Netlify, give
+   `TEMP_ADMIN_PASSWORD` the Functions scope only, not the Builds scope. Do not
+   use a sample password or commit the value.
 5. Restart the application and sign in from `/login`.
 6. In Admin > Store Settings > Admin Login & Password, replace the bootstrap credentials. The new password is stored as a salted hash, and this signs out other active sessions.
    Once the permanent credential is stored in MongoDB, remove `TEMP_ADMIN_EMAIL`
