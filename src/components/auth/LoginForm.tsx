@@ -20,7 +20,7 @@ export function LoginForm({ mongoConfigured }: LoginFormProps) {
 
     if (!mongoConfigured) {
       setErrorMessage(
-        "MongoDB environment variables are not configured yet. Add MONGODB_URI to .env.local first."
+        "MongoDB environment variables are not configured yet. Add MONGODB_URI and MONGODB_DB to .env.local first."
       );
       return;
     }

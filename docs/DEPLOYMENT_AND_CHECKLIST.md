@@ -1,6 +1,12 @@
 # Deployment, Environment & Production Readiness Checklist
 
-## 1. Environment Variables (`.env.local` & Vercel Project Settings)
+## 1. Environment Variables (`.env.local` & Hosting Provider Settings)
+
+Keep database credentials, admin passwords, session secrets, and service-account
+keys in server-side environment variables; never prefix them with
+`NEXT_PUBLIC_`. Rotate any credential Netlify reports as exposed before
+redeploying. `MONGODB_DB` is a database name, not a credential; if Netlify
+flags that value, mark it non-sensitive in the secrets review.
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://drmilletz.com

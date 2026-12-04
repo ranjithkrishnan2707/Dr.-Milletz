@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Db, Document } from "mongodb";
 
@@ -38,8 +40,9 @@ export function normalizeAdminEmail(email: string): string {
 }
 
 export function getBootstrapAdminCredentials() {
-  const email = process.env.TEMP_ADMIN_EMAIL?.trim();
-  const password = process.env.TEMP_ADMIN_PASSWORD?.trim();
+  const env = process.env;
+  const email = env.TEMP_ADMIN_EMAIL?.trim();
+  const password = env.TEMP_ADMIN_PASSWORD?.trim();
   if (!email || !password) return null;
   return { email: normalizeAdminEmail(email), password };
 }

@@ -1,3 +1,5 @@
+import "server-only";
+
 import crypto from "node:crypto";
 
 export const ADMIN_SESSION_COOKIE = "drmillets_admin_session";
@@ -11,7 +13,8 @@ export function signAdminSession(
   email: string,
   credentialVersion = 0
 ): string {
-  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
+  const env = process.env;
+  const secret = env.ADMIN_SESSION_SECRET?.trim();
   if (!secret) throw new Error("ADMIN_SESSION_SECRET is not configured");
 
   const payload = Buffer.from(
@@ -32,7 +35,8 @@ export function verifyAdminSession(
   token: string | undefined
 ): AdminSession | null {
   if (!token) return null;
-  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
+  const env = process.env;
+  const secret = env.ADMIN_SESSION_SECRET?.trim();
   if (!secret) return null;
 
   const [payload, signature, extra] = token.split(".");

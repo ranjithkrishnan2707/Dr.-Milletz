@@ -11,6 +11,7 @@ import { requireAdmin } from "@/lib/security/admin-auth";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 
 async function AdminContent() {
+  await connection();
   const publicReady = isMongoConfigured();
   const adminReady = isAdminClientConfigured();
 
@@ -77,7 +78,6 @@ async function AdminContent() {
     );
   }
 
-  await connection();
   const admin = await requireAdmin();
   if (!admin) {
     redirect("/login");

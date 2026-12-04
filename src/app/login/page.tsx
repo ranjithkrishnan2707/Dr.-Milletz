@@ -1,10 +1,12 @@
+import { connection } from "next/server";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { isMongoConfigured } from "@/lib/mongodb/config";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  await connection();
   const mongoConfigured = isMongoConfigured();
 
   return (
