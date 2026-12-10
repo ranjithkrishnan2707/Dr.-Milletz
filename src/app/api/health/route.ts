@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { isMongoConfigured } from "@/lib/mongodb/config";
+import { isRazorpayConfigured } from "@/lib/payments/razorpay";
 
 export async function GET() {
   await connection();
@@ -7,5 +8,6 @@ export async function GET() {
     status: "ok",
     timestamp: new Date().toISOString(),
     mongodbConfigured: isMongoConfigured(),
+    razorpayConfigured: isRazorpayConfigured(),
   });
 }

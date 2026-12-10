@@ -84,9 +84,14 @@ export function TrackOrderClient({
           </label>
           <input
             type="tel"
+            inputMode="numeric"
             required
+            pattern="[0-9]{10}"
+            maxLength={10}
             value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
+            onChange={(e) =>
+              setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))
+            }
             placeholder="10-digit mobile number"
             className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
           />
@@ -221,6 +226,16 @@ export function TrackOrderClient({
                   ₹{Number(order.total_inr).toFixed(2)}
                 </span>
               </div>
+              <p className="mt-1.5 text-xs text-dark-green/70">
+                Payment:{" "}
+                {order.payment_method === "razorpay"
+                  ? "Online (Razorpay)"
+                  : "Cash on Delivery"}{" "}
+                •{" "}
+                <span className="font-semibold capitalize">
+                  {order.payment_status}
+                </span>
+              </p>
             </div>
           </div>
         </div>

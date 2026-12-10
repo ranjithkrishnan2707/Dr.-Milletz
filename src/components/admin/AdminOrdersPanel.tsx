@@ -282,7 +282,19 @@ export function AdminOrdersPanel() {
                     </p>
                   </td>
                   <td className="px-4 py-3 font-bold text-muted-gold-dark">
-                    ₹{Number(order.total_inr).toFixed(2)}
+                    <p>₹{Number(order.total_inr).toFixed(2)}</p>
+                    <p className="text-[11px] font-medium text-dark-green/65">
+                      {order.payment_method === "razorpay" ? "Razorpay" : "COD"} •{" "}
+                      <span
+                        className={
+                          order.payment_status === "paid"
+                            ? "font-semibold text-green-700"
+                            : "text-amber-700"
+                        }
+                      >
+                        {order.payment_status}
+                      </span>
+                    </p>
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -372,8 +384,11 @@ export function AdminOrdersPanel() {
             <div>
               <p className="font-semibold">Customer &amp; Address</p>
               <p className="text-dark-green/80">
-                {selectedOrder.customer_name} ({selectedOrder.customer_email},{" "}
-                {selectedOrder.customer_mobile})
+                {selectedOrder.customer_name} (
+                {[selectedOrder.customer_email, selectedOrder.customer_mobile]
+                  .filter(Boolean)
+                  .join(", ")}
+                )
               </p>
               <p className="mt-1 text-dark-green/75">
                 {[
@@ -412,6 +427,20 @@ export function AdminOrdersPanel() {
                 Subtotal: ₹{Number(selectedOrder.subtotal_inr).toFixed(2)} |
                 Discount: -₹{Number(selectedOrder.discount_inr).toFixed(2)} |
                 Shipping: ₹{Number(selectedOrder.shipping_inr).toFixed(2)}
+              </p>
+              <p className="mt-1 text-xs text-dark-green/75">
+                Payment:{" "}
+                <strong className="uppercase">
+                  {selectedOrder.payment_method === "razorpay"
+                    ? "Razorpay"
+                    : "Cash on Delivery"}
+                </strong>{" "}
+                ({selectedOrder.payment_status})
+                {selectedOrder.razorpay_payment_id && (
+                  <span className="ml-1 font-mono">
+                    • {selectedOrder.razorpay_payment_id}
+                  </span>
+                )}
               </p>
             </div>
           </div>

@@ -3,8 +3,11 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import Script from "next/script";
 import { useRouter } from "next/navigation";
 import {
+  Banknote,
+  CreditCard,
   LocateFixed,
   Lock,
   Minus,
@@ -15,7 +18,64 @@ import {
 } from "lucide-react";
 import { useCart } from "@/components/providers/CartProvider";
 
-export function CheckoutClient() {
+interface RazorpayPaymentSuccessResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayPaymentFailedResponse {
+  error?: {
+    description?: string;
+    reason?: string;
+  };
+}
+
+interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+  notes?: Record<string, string>;
+  theme?: {
+    color?: string;
+  };
+  handler: (response: RazorpayPaymentSuccessResponse) => void | Promise<void>;
+  modal?: {
+    ondismiss?: () => void;
+  };
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (
+    event: "payment.failed",
+    handler: (response: RazorpayPaymentFailedResponse) => void
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
+  }
+}
+
+interface CheckoutClientProps {
+  razorpayEnabled: boolean;
+  brandName?: string;
+}
+
+export function CheckoutClient({
+  razorpayEnabled,
+  brandName = "Dr. Milletz",
+}: CheckoutClientProps) {
   const router = useRouter();
   const {
     items,
@@ -44,12 +104,20 @@ export function CheckoutClient() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [orderNotes, setOrderNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">(
+    razorpayEnabled ? "razorpay" : "cod"
+  );
+  const [razorpayScriptReady, setRazorpayScriptReady] = useState(
+    () => typeof window !== "undefined" && Boolean(window.Razorpay)
+  );
+  const [razorpayScriptFailed, setRazorpayScriptFailed] = useState(false);
 
   const [couponInput, setCouponInput] = useState(couponCode ?? "");
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationMsg, setLocationMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   async function handleUseCurrentLocation() {
@@ -154,6 +222,173 @@ export function CheckoutClient() {
     }
   }
 
+  function buildOrderPayload() {
+    return {
+      customerName,
+      customerMobile,
+      customerEmail,
+      addressLine:
+        addressLine.trim() ||
+        [houseFlat, street, area].filter(Boolean).join(", "),
+      houseFlat,
+      street,
+      area,
+      city,
+      district,
+      state: stateName,
+      pinCode,
+      latitude,
+      longitude,
+      orderNotes,
+      couponCode,
+      items: items.map((item) => ({
+        itemType: item.itemType,
+        productId: item.productId,
+        variantId: item.variantId,
+        comboId: item.comboId,
+        quantity: item.quantity,
+      })),
+    };
+  }
+
+  async function submitCodOrder() {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildOrderPayload()),
+    });
+
+    const data = (await res.json()) as {
+      orderNumber?: string;
+      error?: string;
+    };
+
+    if (!res.ok || !data.orderNumber) {
+      setErrorMsg(data.error ?? "Could not place order. Please try again.");
+      return;
+    }
+
+    clearCart();
+    router.push(`/order-confirmation/${encodeURIComponent(data.orderNumber)}`);
+  }
+
+  async function submitRazorpayOrder() {
+    if (!razorpayEnabled) {
+      setErrorMsg(
+        "Razorpay is not configured yet. Please select Cash on Delivery."
+      );
+      return;
+    }
+
+    const RazorpayConstructor =
+      typeof window !== "undefined" ? window.Razorpay : undefined;
+    if (!RazorpayConstructor || razorpayScriptFailed) {
+      setErrorMsg(
+        razorpayScriptFailed
+          ? "Could not load Razorpay checkout script. Check your connection or choose Cash on Delivery."
+          : "Razorpay checkout is still loading. Please try again in a second."
+      );
+      return;
+    }
+
+    const res = await fetch("/api/payments/razorpay/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildOrderPayload()),
+    });
+
+    const data = (await res.json()) as {
+      keyId?: string;
+      razorpayOrderId?: string;
+      amountPaise?: number;
+      currency?: string;
+      error?: string;
+    };
+
+    if (
+      !res.ok ||
+      !data.keyId ||
+      !data.razorpayOrderId ||
+      typeof data.amountPaise !== "number"
+    ) {
+      setErrorMsg(
+        data.error ?? "Could not start Razorpay payment. Please try again."
+      );
+      return;
+    }
+
+    const rzp = new RazorpayConstructor({
+      key: data.keyId,
+      amount: data.amountPaise,
+      currency: data.currency ?? "INR",
+      name: brandName,
+      description: `Order payment (${items.length} item${items.length > 1 ? "s" : ""})`,
+      order_id: data.razorpayOrderId,
+      prefill: {
+        name: customerName.trim(),
+        ...(customerEmail.trim() ? { email: customerEmail.trim() } : {}),
+        contact: customerMobile.trim(),
+      },
+      theme: {
+        color: "#1B3B2B",
+      },
+      handler: async (paymentResponse) => {
+        setVerifyingPayment(true);
+        setErrorMsg(null);
+        try {
+          const verifyRes = await fetch("/api/payments/razorpay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(paymentResponse),
+          });
+          const verifyData = (await verifyRes.json()) as {
+            ok?: boolean;
+            orderNumber?: string;
+            error?: string;
+          };
+
+          if (!verifyRes.ok || !verifyData.orderNumber) {
+            setErrorMsg(
+              verifyData.error ??
+                `Payment received (${paymentResponse.razorpay_payment_id}), but verification failed. Please contact support.`
+            );
+            return;
+          }
+
+          clearCart();
+          router.push(
+            `/order-confirmation/${encodeURIComponent(verifyData.orderNumber)}`
+          );
+        } catch {
+          setErrorMsg(
+            `Payment received (${paymentResponse.razorpay_payment_id}), but we could not verify it due to a network error. Please contact support.`
+          );
+        } finally {
+          setVerifyingPayment(false);
+          setSubmitting(false);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          setSubmitting(false);
+          setErrorMsg(
+            "Payment window was closed before completion. You can try again or choose Cash on Delivery."
+          );
+        },
+      },
+    });
+
+    rzp.on("payment.failed", (failedEvent) => {
+      setSubmitting(false);
+      setErrorMsg(
+        failedEvent.error?.description ??
+          "Payment failed. Please try again or use another payment method."
+      );
+    });
+
+    rzp.open();
+  }
+
   async function handlePlaceOrder(e: FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -165,54 +400,14 @@ export function CheckoutClient() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName,
-          customerMobile,
-          customerEmail,
-          addressLine:
-            addressLine.trim() ||
-            [houseFlat, street, area].filter(Boolean).join(", "),
-          houseFlat,
-          street,
-          area,
-          city,
-          district,
-          state: stateName,
-          pinCode,
-          latitude,
-          longitude,
-          orderNotes,
-          couponCode,
-          items: items.map((item) => ({
-            itemType: item.itemType,
-            productId: item.productId,
-            variantId: item.variantId,
-            comboId: item.comboId,
-            quantity: item.quantity,
-          })),
-        }),
-      });
-
-      const data = (await res.json()) as {
-        orderNumber?: string;
-        error?: string;
-      };
-
-      if (!res.ok || !data.orderNumber) {
-        setErrorMsg(data.error ?? "Could not place order. Please try again.");
-        return;
+      if (paymentMethod === "razorpay") {
+        await submitRazorpayOrder();
+      } else {
+        await submitCodOrder();
+        setSubmitting(false);
       }
-
-      clearCart();
-      router.push(
-        `/order-confirmation/${encodeURIComponent(data.orderNumber)}`
-      );
     } catch {
       setErrorMsg("Network error while placing order. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   }
@@ -241,6 +436,14 @@ export function CheckoutClient() {
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
+      {razorpayEnabled && (
+        <Script
+          src="https://checkout.razorpay.com/v1/checkout.js"
+          strategy="afterInteractive"
+          onLoad={() => setRazorpayScriptReady(true)}
+          onError={() => setRazorpayScriptFailed(true)}
+        />
+      )}
       <div className="mb-8 border-b border-beige-border pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-gold-dark">
           No Login Required • Guest Checkout
@@ -281,9 +484,16 @@ export function CheckoutClient() {
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
                   required
+                  pattern="[0-9]{10}"
+                  maxLength={10}
                   value={customerMobile}
-                  onChange={(e) => setCustomerMobile(e.target.value)}
+                  onChange={(e) =>
+                    setCustomerMobile(
+                      e.target.value.replace(/\D/g, "").slice(0, 10)
+                    )
+                  }
                   placeholder="10-digit mobile number"
                   className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
                 />
@@ -291,14 +501,13 @@ export function CheckoutClient() {
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  Email Address *
+                  Email Address (Optional)
                 </label>
                 <input
                   type="email"
-                  required
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="you@example.com (optional)"
                   className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -580,10 +789,66 @@ export function CheckoutClient() {
               </div>
             </div>
 
-            <div className="mt-4 rounded-xl border border-beige-border bg-warm-ivory/70 p-3 text-xs text-dark-green/80">
-              <strong>Phase 1 Order Mode:</strong> Orders are confirmed directly
-              with Cash on Delivery / Manual Confirmation. Online payment gateway
-              support can be enabled in Phase 2 without code rebuilds.
+            <div className="mt-4 space-y-2.5 border-t border-beige-border pt-4">
+              <p className="text-xs font-semibold uppercase text-dark-green/75">
+                Payment Method
+              </p>
+
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
+                  paymentMethod === "razorpay"
+                    ? "border-deep-green bg-natural-beige/60"
+                    : "border-beige-border bg-warm-ivory/40"
+                } ${!razorpayEnabled ? "cursor-not-allowed opacity-60" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="razorpay"
+                  disabled={!razorpayEnabled || submitting || verifyingPayment}
+                  checked={paymentMethod === "razorpay"}
+                  onChange={() => setPaymentMethod("razorpay")}
+                  className="mt-0.5 accent-deep-green"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-dark-green">
+                    <CreditCard className="h-3.5 w-3.5 text-deep-green" />
+                    <span>Pay Online (Razorpay)</span>
+                  </div>
+                  <p className="mt-0.5 text-dark-green/70">
+                    {razorpayEnabled
+                      ? "UPI, Credit/Debit Cards, NetBanking & Wallets — instant confirmation."
+                      : "Unavailable until RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET are configured."}
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
+                  paymentMethod === "cod"
+                    ? "border-deep-green bg-natural-beige/60"
+                    : "border-beige-border bg-warm-ivory/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="cod"
+                  disabled={submitting || verifyingPayment}
+                  checked={paymentMethod === "cod"}
+                  onChange={() => setPaymentMethod("cod")}
+                  className="mt-0.5 accent-deep-green"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-dark-green">
+                    <Banknote className="h-3.5 w-3.5 text-deep-green" />
+                    <span>Cash on Delivery (COD)</span>
+                  </div>
+                  <p className="mt-0.5 text-dark-green/70">
+                    Pay in cash or UPI upon delivery.
+                  </p>
+                </div>
+              </label>
             </div>
 
             {errorMsg && (
@@ -594,11 +859,28 @@ export function CheckoutClient() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={
+                submitting ||
+                verifyingPayment ||
+                (paymentMethod === "razorpay" &&
+                  razorpayEnabled &&
+                  !razorpayScriptReady &&
+                  !razorpayScriptFailed)
+              }
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-deep-green px-6 py-3.5 text-sm font-semibold text-warm-ivory transition-colors hover:bg-deep-green-hover disabled:opacity-60"
             >
               <Lock className="h-4 w-4" />
-              <span>{submitting ? "Placing Order..." : "Place Order"}</span>
+              <span>
+                {verifyingPayment
+                  ? "Verifying Payment..."
+                  : submitting
+                    ? paymentMethod === "razorpay"
+                      ? "Opening Razorpay..."
+                      : "Placing Order..."
+                    : paymentMethod === "razorpay"
+                      ? `Pay ₹${finalTotalInr.toFixed(2)} with Razorpay`
+                      : "Place Cash on Delivery Order"}
+              </span>
             </button>
           </div>
         </aside>

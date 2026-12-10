@@ -76,6 +76,9 @@ export async function buildOrdersWorkbookBuffer(
     { header: "Shipping (INR)", key: "shipping", width: 16 },
     { header: "Discount (INR)", key: "discount", width: 16 },
     { header: "Total (INR)", key: "total", width: 16 },
+    { header: "Payment Method", key: "paymentMethod", width: 18 },
+    { header: "Payment Status", key: "paymentStatus", width: 16 },
+    { header: "Razorpay Payment ID", key: "razorpayPaymentId", width: 24 },
     { header: "Order Status", key: "status", width: 16 },
     { header: "Sync Status", key: "syncStatus", width: 16 },
   ];
@@ -121,6 +124,9 @@ export async function buildOrdersWorkbookBuffer(
       shipping: Number(order.shipping_inr),
       discount: Number(order.discount_inr),
       total: Number(order.total_inr),
+      paymentMethod: order.payment_method,
+      paymentStatus: order.payment_status,
+      razorpayPaymentId: order.razorpay_payment_id ?? "",
       status: order.status,
       syncStatus: order.excel_sync_status,
     });

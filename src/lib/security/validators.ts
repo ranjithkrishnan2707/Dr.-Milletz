@@ -14,8 +14,14 @@ export const checkoutOrderSchema = z.object({
   customerMobile: z
     .string()
     .trim()
-    .regex(/^[+]?[0-9\s-]{10,15}$/, "Enter a valid 10-digit mobile number"),
-  customerEmail: z.string().trim().email("Enter a valid email address").max(160),
+    .regex(/^[0-9]{10}$/, "Enter a valid 10-digit mobile number"),
+  customerEmail: z
+    .union([
+      z.literal(""),
+      z.string().trim().email("Enter a valid email address").max(160),
+    ])
+    .optional()
+    .default(""),
   addressLine: z.string().trim().min(4, "Address is required").max(300),
   houseFlat: z.string().trim().max(100).optional().default(""),
   street: z.string().trim().max(150).optional().default(""),
@@ -32,6 +38,12 @@ export const checkoutOrderSchema = z.object({
   orderNotes: z.string().trim().max(500).optional().default(""),
   couponCode: z.string().trim().max(40).optional().nullable(),
   items: z.array(checkoutItemSchema).min(1, "Cart cannot be empty").max(40),
+});
+
+export const razorpayVerifySchema = z.object({
+  razorpay_order_id: z.string().trim().min(6).max(80),
+  razorpay_payment_id: z.string().trim().min(6).max(80),
+  razorpay_signature: z.string().trim().min(16).max(256),
 });
 
 export const orderTrackSchema = z.object({

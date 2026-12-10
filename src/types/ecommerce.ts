@@ -210,6 +210,8 @@ export interface Order {
   total_inr: number;
   payment_method: string;
   payment_status: string;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
   status: OrderStatus;
   excel_sync_status: "pending" | "synced" | "failed";
   items?: OrderItem[];

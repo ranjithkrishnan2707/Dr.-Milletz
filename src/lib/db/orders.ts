@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/mongodb/admin";
+import { getMongoDb } from "@/lib/mongodb/client";
 import { getSiteSettings } from "@/lib/db/catalog";
 import {
   normalizeEmail,
@@ -7,12 +8,16 @@ import {
   sanitizeText,
 } from "@/lib/security/sanitize";
 import { enqueueOrderExcelSync } from "@/lib/export/sync-queue";
-import type { Coupon, Order } from "@/types/ecommerce";
+import {
+  createRazorpayOrder,
+  getRazorpayConfig,
+} from "@/lib/payments/razorpay";
+import type { Coupon, Order, OrderStatus } from "@/types/ecommerce";
 
 export interface CheckoutOrderPayload {
   customerName: string;
   customerMobile: string;
-  customerEmail: string;
+  customerEmail?: string;
   addressLine: string;
   houseFlat?: string;
   street?: string;
@@ -81,10 +86,41 @@ function generateOrderNumber(): string {
   return `DRM-${datePart}-${randomPart}`;
 }
 
-export async function createGuestOrder(
+export interface OrderPaymentOptions {
+  paymentMethod?: "cod" | "razorpay";
+  paymentStatus?: "pending" | "paid" | "failed";
+  orderStatus?: OrderStatus;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
+}
+
+interface ResolvedOrderLineItem {
+  item_type: "product" | "combo";
+  product_id: string | null;
+  variant_id: string | null;
+  combo_id: string | null;
+  item_name: string;
+  weight_label: string;
+  unit_price_inr: number;
+  quantity: number;
+  line_total_inr: number;
+}
+
+interface PreparedOrderQuote {
+  adminClient: NonNullable<ReturnType<typeof createAdminClient>>;
+  stockDeductions: Map<string, number>;
+  resolvedItems: ResolvedOrderLineItem[];
+  subtotalInr: number;
+  discountInr: number;
+  shippingInr: number;
+  totalInr: number;
+  appliedCoupon: Coupon | null;
+}
+
+async function prepareGuestOrderQuote(
   payload: CheckoutOrderPayload
 ): Promise<{
-  order?: Order;
+  quote?: PreparedOrderQuote;
   error?: string;
   statusCode: number;
 }> {
@@ -98,17 +134,7 @@ export async function createGuestOrder(
 
   const { settings } = await getSiteSettings();
   const stockDeductions = new Map<string, number>();
-  const resolvedItems: {
-    item_type: "product" | "combo";
-    product_id: string | null;
-    variant_id: string | null;
-    combo_id: string | null;
-    item_name: string;
-    weight_label: string;
-    unit_price_inr: number;
-    quantity: number;
-    line_total_inr: number;
-  }[] = [];
+  const resolvedItems: ResolvedOrderLineItem[] = [];
 
   let subtotalInr = 0;
 
@@ -251,8 +277,53 @@ export async function createGuestOrder(
       : settings.flat_shipping_fee_inr;
   const totalInr = Math.round((netAfterDiscount + shippingInr) * 100) / 100;
 
+  return {
+    statusCode: 200,
+    quote: {
+      adminClient,
+      stockDeductions,
+      resolvedItems,
+      subtotalInr,
+      discountInr,
+      shippingInr,
+      totalInr,
+      appliedCoupon,
+    },
+  };
+}
+
+export async function createGuestOrder(
+  payload: CheckoutOrderPayload,
+  paymentOptions?: OrderPaymentOptions
+): Promise<{
+  order?: Order;
+  error?: string;
+  statusCode: number;
+}> {
+  const prepared = await prepareGuestOrderQuote(payload);
+  if (!prepared.quote) {
+    return {
+      error: prepared.error ?? "Unable to validate order",
+      statusCode: prepared.statusCode,
+    };
+  }
+
+  const {
+    adminClient,
+    stockDeductions,
+    resolvedItems,
+    subtotalInr,
+    discountInr,
+    shippingInr,
+    totalInr,
+    appliedCoupon,
+  } = prepared.quote;
+
   const orderNumber = generateOrderNumber();
   const normalizedMobile = normalizeMobile(payload.customerMobile);
+  const paymentMethod = paymentOptions?.paymentMethod ?? "cod";
+  const paymentStatus = paymentOptions?.paymentStatus ?? "pending";
+  const orderStatus: OrderStatus = paymentOptions?.orderStatus ?? "Pending";
 
   const { data: insertedOrder, error: orderError } = await adminClient
     .from("orders")
@@ -260,7 +331,7 @@ export async function createGuestOrder(
       order_number: orderNumber,
       customer_name: sanitizeText(payload.customerName, 120),
       customer_mobile: normalizedMobile,
-      customer_email: normalizeEmail(payload.customerEmail),
+      customer_email: normalizeEmail(payload.customerEmail ?? ""),
       address_line: sanitizeText(payload.addressLine, 300),
       house_flat: sanitizeText(payload.houseFlat ?? "", 100),
       street: sanitizeText(payload.street ?? "", 150),
@@ -277,9 +348,11 @@ export async function createGuestOrder(
       discount_inr: discountInr,
       shipping_inr: shippingInr,
       total_inr: totalInr,
-      payment_method: "phase1_cod_pending",
-      payment_status: "pending",
-      status: "Pending",
+      payment_method: paymentMethod,
+      payment_status: paymentStatus,
+      razorpay_order_id: paymentOptions?.razorpayOrderId ?? null,
+      razorpay_payment_id: paymentOptions?.razorpayPaymentId ?? null,
+      status: orderStatus,
       excel_sync_status: "pending",
     })
     .select("*")
@@ -379,4 +452,279 @@ export async function trackOrderByNumberAndMobile(
       items: (data.order_items ?? []) as Order["items"],
     },
   };
+}
+
+interface PaymentSessionDoc {
+  id: string;
+  razorpay_order_id: string;
+  receipt: string;
+  amount_paise: number;
+  total_inr: number;
+  currency: string;
+  status: "created" | "processing" | "paid" | "failed" | "failed_after_payment";
+  payload: CheckoutOrderPayload;
+  order_id: string | null;
+  order_number: string | null;
+  razorpay_payment_id: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function createRazorpayCheckoutSession(
+  payload: CheckoutOrderPayload
+): Promise<{
+  keyId?: string;
+  razorpayOrderId?: string;
+  amountPaise?: number;
+  currency?: string;
+  totalInr?: number;
+  error?: string;
+  statusCode: number;
+}> {
+  const razorpayConfig = getRazorpayConfig();
+  if (!razorpayConfig) {
+    return {
+      error: "Razorpay payment gateway is not configured yet.",
+      statusCode: 503,
+    };
+  }
+
+  const db = await getMongoDb();
+  if (!db) {
+    return {
+      error: "Database is not configured yet. Connect MongoDB credentials first.",
+      statusCode: 503,
+    };
+  }
+
+  const prepared = await prepareGuestOrderQuote(payload);
+  if (!prepared.quote) {
+    return {
+      error: prepared.error ?? "Unable to validate order",
+      statusCode: prepared.statusCode,
+    };
+  }
+
+  const { totalInr } = prepared.quote;
+  const amountPaise = Math.round(totalInr * 100);
+  if (amountPaise < 100) {
+    return {
+      error:
+        "Online payment requires a minimum payable total of ₹1.00. Use Cash on Delivery for ₹0 orders.",
+      statusCode: 400,
+    };
+  }
+
+  const receipt = `DRM_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+  let rzpOrder;
+  try {
+    rzpOrder = await createRazorpayOrder({
+      amountPaise,
+      currency: "INR",
+      receipt,
+      notes: {
+        customer_name: sanitizeText(payload.customerName, 80),
+        customer_mobile: normalizeMobile(payload.customerMobile),
+        ...(payload.customerEmail?.trim()
+          ? { customer_email: normalizeEmail(payload.customerEmail) }
+          : {}),
+      },
+    });
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Unable to create Razorpay payment order.",
+      statusCode: 502,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const sessions = db.collection<PaymentSessionDoc>("payment_sessions");
+  await sessions.createIndex({ razorpay_order_id: 1 }, { unique: true });
+
+  await sessions.insertOne({
+    id: crypto.randomUUID(),
+    razorpay_order_id: rzpOrder.id,
+    receipt,
+    amount_paise: rzpOrder.amount,
+    total_inr: totalInr,
+    currency: rzpOrder.currency,
+    status: "created",
+    payload,
+    order_id: null,
+    order_number: null,
+    razorpay_payment_id: null,
+    last_error: null,
+    created_at: now,
+    updated_at: now,
+  });
+
+  return {
+    statusCode: 201,
+    keyId: razorpayConfig.keyId,
+    razorpayOrderId: rzpOrder.id,
+    amountPaise: rzpOrder.amount,
+    currency: rzpOrder.currency,
+    totalInr,
+  };
+}
+
+export async function finalizeRazorpayCheckoutSession(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  amountPaidPaise?: number;
+}): Promise<{
+  order?: Order;
+  orderNumber?: string;
+  alreadyPaid?: boolean;
+  error?: string;
+  statusCode: number;
+}> {
+  const db = await getMongoDb();
+  if (!db) {
+    return {
+      error: "Database is not configured yet.",
+      statusCode: 503,
+    };
+  }
+
+  const sessions = db.collection<PaymentSessionDoc>("payment_sessions");
+  const now = new Date().toISOString();
+
+  const claimed = await sessions.findOneAndUpdate(
+    {
+      razorpay_order_id: params.razorpayOrderId,
+      status: { $in: ["created", "failed"] },
+    },
+    {
+      $set: {
+        status: "processing",
+        updated_at: now,
+      },
+    },
+    { returnDocument: "before" }
+  );
+
+  if (!claimed) {
+    const existing = await sessions.findOne({
+      razorpay_order_id: params.razorpayOrderId,
+    });
+    if (!existing) {
+      return { error: "Payment session not found.", statusCode: 404 };
+    }
+    if (existing.status === "paid" && existing.order_number) {
+      return {
+        statusCode: 200,
+        orderNumber: existing.order_number,
+        alreadyPaid: true,
+      };
+    }
+    if (existing.status === "processing") {
+      return {
+        error: "Payment verification is already in progress. Please retry shortly.",
+        statusCode: 409,
+      };
+    }
+    return {
+      error: existing.last_error ?? "Unable to finalize payment session.",
+      statusCode: 409,
+    };
+  }
+
+  if (
+    typeof params.amountPaidPaise === "number" &&
+    params.amountPaidPaise < claimed.amount_paise
+  ) {
+    await sessions.updateOne(
+      { razorpay_order_id: params.razorpayOrderId },
+      {
+        $set: {
+          status: "failed",
+          last_error: "Paid amount does not match order total.",
+          razorpay_payment_id: params.razorpayPaymentId,
+          updated_at: new Date().toISOString(),
+        },
+      }
+    );
+    return {
+      error: "Paid amount does not match order total.",
+      statusCode: 400,
+    };
+  }
+
+  const created = await createGuestOrder(claimed.payload, {
+    paymentMethod: "razorpay",
+    paymentStatus: "paid",
+    orderStatus: "Confirmed",
+    razorpayOrderId: params.razorpayOrderId,
+    razorpayPaymentId: params.razorpayPaymentId,
+  });
+
+  if (!created.order) {
+    await sessions.updateOne(
+      { razorpay_order_id: params.razorpayOrderId },
+      {
+        $set: {
+          status: "failed_after_payment",
+          razorpay_payment_id: params.razorpayPaymentId,
+          last_error: created.error ?? "Order creation failed after payment.",
+          updated_at: new Date().toISOString(),
+        },
+      }
+    );
+    return {
+      error:
+        created.error ??
+        "Payment was received, but order creation failed. Please contact support with your payment ID.",
+      statusCode: created.statusCode,
+    };
+  }
+
+  await sessions.updateOne(
+    { razorpay_order_id: params.razorpayOrderId },
+    {
+      $set: {
+        status: "paid",
+        order_id: created.order.id,
+        order_number: created.order.order_number,
+        razorpay_payment_id: params.razorpayPaymentId,
+        last_error: null,
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
+
+  return {
+    statusCode: 201,
+    order: created.order,
+    orderNumber: created.order.order_number,
+  };
+}
+
+export async function markRazorpaySessionFailed(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId?: string | null;
+  reason?: string;
+}): Promise<void> {
+  const db = await getMongoDb();
+  if (!db) return;
+
+  await db.collection<PaymentSessionDoc>("payment_sessions").updateOne(
+    {
+      razorpay_order_id: params.razorpayOrderId,
+      status: "created",
+    },
+    {
+      $set: {
+        status: "failed",
+        razorpay_payment_id: params.razorpayPaymentId ?? null,
+        last_error: params.reason ?? "Payment failed",
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
 }
