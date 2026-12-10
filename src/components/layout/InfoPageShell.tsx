@@ -29,7 +29,7 @@ export async function InfoPageShell({
         active={settings.announcement_active}
       />
       <SiteHeader categories={categories} />
-      <main className="flex-1 bg-warm-ivory py-12">
+      <main className="flex-1 bg-warm-ivory py-8 sm:py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <div className="border-b border-beige-border pb-6">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-gold-dark">
@@ -42,7 +42,7 @@ export async function InfoPageShell({
               <p className="mt-2 text-sm text-dark-green/75">{subtitle}</p>
             )}
           </div>
-          <div className="mt-8 space-y-6 rounded-2xl border border-beige-border bg-card-white p-6 text-sm leading-relaxed text-dark-green/85 sm:p-8">
+          <div className="mt-6 space-y-6 rounded-2xl border border-beige-border bg-card-white p-4 text-sm leading-relaxed text-dark-green/85 sm:mt-8 sm:p-8">
             {children}
           </div>
         </div>

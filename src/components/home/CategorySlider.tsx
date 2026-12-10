@@ -159,7 +159,7 @@ export function CategorySlider({ categories }: CategorySliderProps) {
           className="flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
         >
           <Link
-            href="/shop"
+            href="/#category-slider-heading"
             className="group flex w-[104px] shrink-0 snap-start flex-col items-center text-center sm:w-32 md:w-36"
           >
             <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border border-beige-border bg-natural-beige shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-md">
@@ -169,7 +169,7 @@ export function CategorySlider({ categories }: CategorySliderProps) {
               />
             </span>
             <span className="mt-3 text-xs font-semibold leading-snug text-dark-green transition-colors group-hover:text-muted-gold-dark sm:mt-4 sm:text-sm">
-              Shop All
+              Browse Categories
             </span>
           </Link>
           {visibleCategories.map((category, index) => {
@@ -181,7 +181,7 @@ export function CategorySlider({ categories }: CategorySliderProps) {
             return (
               <Link
                 key={category.id}
-                href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                href={`/#category-${category.slug}-heading`}
                 className="group flex w-[104px] shrink-0 snap-start flex-col items-center text-center sm:w-32 md:w-36"
               >
                 <span className="relative block aspect-square w-full overflow-hidden rounded-full border border-beige-border bg-warm-ivory shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-md">

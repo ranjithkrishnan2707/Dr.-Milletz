@@ -4,14 +4,18 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { isMongoConfigured } from "@/lib/mongodb/config";
+import { getCategories } from "@/lib/db/catalog";
+
+export const instant = false;
 
 export default async function LoginPage() {
   await connection();
   const mongoConfigured = isMongoConfigured();
+  const { categories } = await getCategories();
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader />
+      <SiteHeader categories={categories} />
       <main className="flex flex-1 items-center justify-center bg-warm-ivory px-4 py-16">
         <div className="w-full max-w-md rounded-2xl border border-beige-border bg-card-white p-8 shadow-sm">
           <div className="flex flex-col items-center text-center">

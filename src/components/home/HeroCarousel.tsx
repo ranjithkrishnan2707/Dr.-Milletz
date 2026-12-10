@@ -95,7 +95,7 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
       aria-roledescription="carousel"
       className="relative w-full overflow-hidden bg-warm-ivory"
     >
-      <div className="relative aspect-[3/2] w-full">
+      <div className="relative aspect-[4/3] w-full sm:aspect-[3/2]">
         <AnimatePresence mode="sync" initial={false} custom={direction}>
           <motion.div
             key={`${activeSlide.src}-${activeIndex}`}

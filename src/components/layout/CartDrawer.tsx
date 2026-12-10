@@ -99,7 +99,7 @@ export function CartDrawer() {
                     Explore our homemade millet mixes, malts, and traditional masalas.
                   </p>
                   <Link
-                    href="/shop"
+                    href="/"
                     onClick={closeDrawer}
                     className="mt-6 rounded-full bg-deep-green px-6 py-2.5 text-sm font-semibold text-warm-ivory transition-colors hover:bg-deep-green-hover"
                   >

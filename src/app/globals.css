@@ -53,3 +53,66 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans-stack);
 }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  min-width: 0;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+main,
+section,
+aside,
+article,
+header,
+footer {
+  min-width: 0;
+}
+
+[class*="grid"] > * {
+  min-width: 0;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button,
+  [role="button"] {
+    min-height: 44px;
+  }
+
+  table {
+    max-width: 100%;
+  }
+}

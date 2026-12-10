@@ -230,7 +230,7 @@ export function CheckoutClient() {
           Add wholesome millet or health mix products before checking out.
         </p>
         <Link
-          href="/shop"
+          href="/"
           className="mt-6 inline-flex rounded-full bg-deep-green px-7 py-3 text-sm font-semibold text-warm-ivory hover:bg-deep-green-hover"
         >
           Browse Products
@@ -240,7 +240,7 @@ export function CheckoutClient() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="mb-8 border-b border-beige-border pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-gold-dark">
           No Login Required • Guest Checkout
@@ -256,7 +256,7 @@ export function CheckoutClient() {
       >
         <div className="space-y-6 lg:col-span-7">
           {/* Contact Info */}
-          <section className="rounded-2xl border border-beige-border bg-card-white p-6">
+          <section className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
             <h2 className="font-serif text-xl font-bold text-dark-green">
               1. Contact Information
             </h2>
@@ -306,7 +306,7 @@ export function CheckoutClient() {
           </section>
 
           {/* Delivery Address */}
-          <section className="rounded-2xl border border-beige-border bg-card-white p-6">
+          <section className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-xl font-bold text-dark-green">
                 2. Delivery Address
@@ -461,7 +461,7 @@ export function CheckoutClient() {
 
         {/* Order Summary */}
         <aside className="lg:col-span-5">
-          <div className="sticky top-24 rounded-2xl border border-beige-border bg-card-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-beige-border bg-card-white p-4 shadow-sm sm:p-6 lg:sticky lg:top-24">
             <h2 className="font-serif text-xl font-bold text-dark-green">
               Order Summary
             </h2>

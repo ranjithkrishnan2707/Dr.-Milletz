@@ -156,7 +156,7 @@ export const bannerInputSchema = z.object({
   subtitle: z.string().trim().max(400).default(""),
   badge_text: z.string().trim().max(80).nullable().optional(),
   cta_label: z.string().trim().min(1).max(60).default("Shop Now"),
-  cta_href: z.string().trim().min(1).max(200).default("/shop"),
+  cta_href: z.string().trim().min(1).max(200).default("/"),
   image_url: z.string().trim().max(500).nullable().optional(),
   placement: z.enum(["hero", "promo"]).default("hero"),
   sort_order: z.number().int().min(0).default(0),

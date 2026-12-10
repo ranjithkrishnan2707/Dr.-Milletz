@@ -70,7 +70,7 @@ async function ConfirmationContent({
               <span>Track Order</span>
             </Link>
             <Link
-              href="/shop"
+              href="/"
               className="rounded-full border border-beige-border bg-warm-ivory px-6 py-3 text-sm font-semibold text-dark-green hover:bg-natural-beige"
             >
               Continue Shopping

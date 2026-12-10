@@ -14,8 +14,8 @@ export function SiteFooter({ settings }: SiteFooterProps) {
 
   return (
     <footer className="mt-auto border-t border-muted-gold/35 bg-dark-forest text-warm-ivory">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-3">
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center">
               <BrandLogo variant="compact" />

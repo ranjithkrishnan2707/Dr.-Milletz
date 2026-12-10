@@ -32,7 +32,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label={product.name}
@@ -49,7 +49,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          className="relative z-10 grid w-full max-w-2xl overflow-hidden rounded-2xl border border-beige-border bg-card-white shadow-2xl sm:grid-cols-2"
+          className="relative z-10 grid max-h-[calc(100vh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-beige-border bg-card-white shadow-2xl sm:max-h-[calc(100vh-2rem)] sm:grid-cols-2 sm:overflow-hidden"
         >
           <button
             type="button"

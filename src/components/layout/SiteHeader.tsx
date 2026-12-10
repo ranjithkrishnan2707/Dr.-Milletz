@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect, type FC } from "react";
+import { useState, useEffect, useRef, type FC } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ChevronDown,
   Menu,
-  Search,
   ShoppingBag,
   X,
 } from "lucide-react";
@@ -18,12 +18,13 @@ interface SiteHeaderProps {
   categories?: Category[];
 }
 
-export const SiteHeader: FC<SiteHeaderProps> = () => {
+export const SiteHeader: FC<SiteHeaderProps> = ({ categories = [] }) => {
   const router = useRouter();
   const { itemCount, openDrawer } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const desktopCategoriesRef = useRef<HTMLDivElement>(null);
+  const mobileCategoriesRef = useRef<HTMLDivElement>(null);
 
   function handleBack() {
     if (window.history.length > 1) {
@@ -36,26 +37,33 @@ export const SiteHeader: FC<SiteHeaderProps> = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setSearchOpen(false);
         setMobileOpen(false);
+        setCategoriesOpen(false);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    const onPointerDown = (e: PointerEvent) => {
+      if (!(e.target instanceof Node)) return;
+      if (
+        desktopCategoriesRef.current?.contains(e.target) ||
+        mobileCategoriesRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setCategoriesOpen(false);
+    };
 
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const q = searchQuery.trim();
-    setSearchOpen(false);
-    setMobileOpen(false);
-    router.push(q ? `/shop?search=${encodeURIComponent(q)}` : "/shop");
-  }
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 border-b border-muted-gold/30 bg-deep-forest text-warm-ivory shadow-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
@@ -94,6 +102,45 @@ export const SiteHeader: FC<SiteHeaderProps> = () => {
           >
             Home
           </Link>
+          <div ref={desktopCategoriesRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen((open) => !open)}
+              aria-expanded={categoriesOpen}
+              aria-controls="desktop-categories-menu"
+              className="inline-flex items-center gap-1 text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
+            >
+              Categories
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-4 w-4 transition-transform ${categoriesOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {categoriesOpen && (
+              <div
+                id="desktop-categories-menu"
+                className="absolute left-0 top-full z-50 mt-3 max-h-[min(70vh,28rem)] w-64 overflow-y-auto rounded-xl border border-muted-gold/30 bg-dark-forest p-2 shadow-xl"
+              >
+                <Link
+                  href="/#category-slider-heading"
+                  onClick={() => setCategoriesOpen(false)}
+                  className="block rounded-lg px-3 py-2 text-sm font-semibold text-muted-gold hover:bg-white/10"
+                >
+                  Browse Categories
+                </Link>
+                {categories.map((category) => (
+                  <Link
+                    key={category.id}
+                    href={`/#category-${category.slug}-heading`}
+                    onClick={() => setCategoriesOpen(false)}
+                    className="block rounded-lg px-3 py-2 text-sm text-warm-ivory/90 hover:bg-white/10 hover:text-muted-gold"
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
           <Link
             href="/track-order"
             className="text-sm font-medium text-warm-ivory/90 transition-colors hover:text-muted-gold"
@@ -117,16 +164,6 @@ export const SiteHeader: FC<SiteHeaderProps> = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={() => setSearchOpen((v) => !v)}
-            aria-label="Search products"
-            className="inline-flex items-center gap-1.5 rounded-full border border-warm-ivory/20 px-3 py-1.5 text-xs font-medium text-warm-ivory transition-colors hover:border-muted-gold hover:text-muted-gold"
-          >
-            <Search className="h-4 w-4" />
-            <span className="hidden sm:inline">Search</span>
-          </button>
-
-          <button
-            type="button"
             onClick={openDrawer}
             aria-label="Open shopping cart"
             className="relative inline-flex items-center gap-2 rounded-full bg-deep-green px-3.5 py-2 text-xs font-semibold text-warm-ivory ring-1 ring-muted-gold/40 transition-colors hover:bg-deep-green-hover"
@@ -140,30 +177,6 @@ export const SiteHeader: FC<SiteHeaderProps> = () => {
         </div>
       </div>
 
-      {searchOpen && (
-        <div className="border-t border-muted-gold/25 bg-dark-forest px-4 py-3 sm:px-6">
-          <form
-            onSubmit={handleSearchSubmit}
-            className="mx-auto flex max-w-2xl items-center gap-2"
-          >
-            <input
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Paruthi Paal Mix, Millet, Malt, Masala..."
-              className="flex-1 rounded-full border border-muted-gold/40 bg-warm-ivory px-4 py-2 text-sm text-dark-green placeholder:text-dark-green/50 focus:outline-none focus:ring-2 focus:ring-muted-gold"
-            />
-            <button
-              type="submit"
-              className="rounded-full bg-deep-green px-5 py-2 text-sm font-semibold text-warm-ivory hover:bg-deep-green-hover"
-            >
-              Find
-            </button>
-          </form>
-        </div>
-      )}
-
       {mobileOpen && (
         <div className="border-t border-muted-gold/25 bg-dark-forest px-4 py-4 lg:hidden">
           <nav className="flex flex-col space-y-2 text-sm">
@@ -174,6 +187,51 @@ export const SiteHeader: FC<SiteHeaderProps> = () => {
             >
               Home
             </Link>
+            <div ref={mobileCategoriesRef}>
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen((open) => !open)}
+                aria-expanded={categoriesOpen}
+                aria-controls="mobile-categories-menu"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left font-medium hover:bg-white/10"
+              >
+                Categories
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-4 w-4 transition-transform ${categoriesOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {categoriesOpen && (
+                <div
+                  id="mobile-categories-menu"
+                  className="ml-3 mt-1 flex max-h-60 flex-col gap-1 overflow-y-auto border-l border-muted-gold/30 pl-3"
+                >
+                  <Link
+                    href="/#category-slider-heading"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setCategoriesOpen(false);
+                    }}
+                    className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-gold hover:bg-white/10"
+                  >
+                    Browse Categories
+                  </Link>
+                  {categories.map((category) => (
+                    <Link
+                      key={category.id}
+                      href={`/#category-${category.slug}-heading`}
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setCategoriesOpen(false);
+                      }}
+                      className="rounded-lg px-3 py-2 text-sm text-warm-ivory/90 hover:bg-white/10 hover:text-muted-gold"
+                    >
+                      {category.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
             <Link
               href="/track-order"
               onClick={() => setMobileOpen(false)}

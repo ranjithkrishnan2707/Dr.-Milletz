@@ -48,12 +48,12 @@ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
 ## 4. Scalability & Load Testing (~1,000 Concurrent Users)
 
 - For multi-instance edge rate limiting beyond single-node memory (`src/lib/security/rate-limit.ts`), swap the bucket store to Upstash Redis.
-- Run a k6 or Artillery load test against `/`, `/shop`, `/api/products`, and `/api/orders` before launch to validate pool sizing and Vercel concurrency limits.
+- Run a k6 or Artillery load test against `/`, `/api/products`, and `/api/orders` before launch to validate pool sizing and Vercel concurrency limits.
 
 ## 5. Pre-Launch Verification Checklist
 
 - [ ] `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass cleanly.
-- [ ] All homepage sections, filters, variants, cart persistence, and guest checkout tested across mobile, tablet, and desktop viewports.
+- [ ] Homepage categories and product cards, variants, cart persistence, and guest checkout tested across mobile, tablet, and desktop viewports.
 - [ ] Location autofill (`Use Current Location`) tested with permission allowed and permission denied (manual fallback works).
 - [ ] Order placement verified in PostgreSQL (`orders`, `order_items`), stock decremented, and `sync_jobs` completed.
 - [ ] Filtered Excel `.xlsx` order export tested from Admin Dashboard.

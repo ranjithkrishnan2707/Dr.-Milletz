@@ -129,7 +129,7 @@ export function ProductDetailClient({
   const fbtProducts = relatedProducts.slice(0, 2);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="lg:col-span-6">
@@ -347,7 +347,7 @@ export function ProductDetailClient({
 
       {/* Product Info, Ingredients, Prep, Storage & Nutrition */}
       <div className="mt-12 grid gap-6 md:grid-cols-2">
-        <div className="space-y-6 rounded-2xl border border-beige-border bg-card-white p-6">
+        <div className="space-y-6 rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
           <div>
             <h2 className="font-serif text-xl font-bold text-dark-green">
               Long Description
@@ -384,7 +384,7 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-beige-border bg-card-white p-6">
+        <div className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
           <h2 className="font-serif text-xl font-bold text-dark-green">
             Nutritional Information
           </h2>
@@ -483,7 +483,7 @@ export function ProductDetailClient({
       </div>
 
       {/* Customer Reviews */}
-      <section className="mt-12 grid gap-8 rounded-2xl border border-beige-border bg-card-white p-6 lg:grid-cols-12">
+      <section className="mt-12 grid gap-8 rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <h2 className="font-serif text-2xl font-bold text-dark-green">
             Customer Reviews ({reviews.length})
@@ -582,7 +582,7 @@ export function ProductDetailClient({
           <h2 className="mb-6 font-serif text-2xl font-bold text-dark-green">
             Related Products
           </h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
             {relatedProducts.map((rel) => (
               <ProductCard key={rel.id} product={rel} />
             ))}

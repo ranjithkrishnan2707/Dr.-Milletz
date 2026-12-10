@@ -9,6 +9,9 @@ import { isMongoConfigured } from "@/lib/mongodb/config";
 import { isAdminClientConfigured } from "@/lib/mongodb/admin";
 import { requireAdmin } from "@/lib/security/admin-auth";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
+import { getCategories } from "@/lib/db/catalog";
+
+export const instant = false;
 
 async function AdminContent() {
   await connection();
@@ -86,10 +89,12 @@ async function AdminContent() {
   return <AdminDashboardClient adminEmail={admin.email} />;
 }
 
-export default function AdminPage() {
+export default async function AdminPage() {
+  const { categories } = await getCategories();
+
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader />
+      <SiteHeader categories={categories} />
       <main className="flex-1 bg-warm-ivory">
         <Suspense
           fallback={

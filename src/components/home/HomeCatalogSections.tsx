@@ -97,10 +97,10 @@ export function HomeCatalogSections({
               </h2>
             </div>
             <Link
-              href="/shop"
+              href="/#category-slider-heading"
               className="text-sm font-semibold text-deep-green underline underline-offset-4 hover:text-dark-green"
             >
-              Shop All →
+              Browse Categories →
             </Link>
           </div>
 
@@ -114,7 +114,7 @@ export function HomeCatalogSections({
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
-                  href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                  href={`/#category-${cat.slug}-heading`}
                   className="group flex flex-col justify-between rounded-2xl border border-beige-border bg-warm-ivory/70 p-5 transition-all hover:-translate-y-0.5 hover:border-muted-gold hover:bg-natural-beige/70"
                 >
                   <div>
@@ -152,18 +152,12 @@ export function HomeCatalogSections({
                 Best-Selling Products
               </h2>
             </div>
-            <Link
-              href="/shop?bestSeller=true"
-              className="text-sm font-semibold text-deep-green underline underline-offset-4"
-            >
-              View All →
-            </Link>
           </div>
 
           {bestSellers.length === 0 ? (
             <EmptyProductNotice label="best-selling products" />
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
               {bestSellers.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -188,18 +182,12 @@ export function HomeCatalogSections({
                 New Arrivals
               </h2>
             </div>
-            <Link
-              href="/shop?newArrival=true"
-              className="text-sm font-semibold text-deep-green underline underline-offset-4"
-            >
-              View All →
-            </Link>
           </div>
 
           {newArrivals.length === 0 ? (
             <EmptyProductNotice label="new arrivals" />
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
               {newArrivals.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -224,18 +212,12 @@ export function HomeCatalogSections({
                 Featured Health Mix Products
               </h2>
             </div>
-            <Link
-              href="/shop?healthMix=true"
-              className="text-sm font-semibold text-deep-green underline underline-offset-4"
-            >
-              Explore Health Mixes →
-            </Link>
           </div>
 
           {healthMixes.length === 0 ? (
             <EmptyProductNotice label="featured health mixes" />
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
               {healthMixes.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -297,7 +279,7 @@ export function HomeCatalogSections({
                       "Delivered fresh across India in food-grade resealable pouches.",
                     badge_text: "Pan-India Delivery",
                     cta_label: "Shop Now",
-                    cta_href: "/shop",
+                    cta_href: "/",
                     image_url: "/images/products/paruthi-paal-mix-200g.jpg",
                     placement: "promo" as const,
                     sort_order: 1,
@@ -339,7 +321,12 @@ export function HomeCatalogSections({
                     </p>
                   </div>
                   <Link
-                    href={banner.cta_href || "/shop"}
+                    href={
+                      banner.cta_href === "/shop" ||
+                      banner.cta_href.startsWith("/shop?")
+                        ? "/#category-slider-heading"
+                        : banner.cta_href || "/"
+                    }
                     className="shrink-0 rounded-full bg-muted-gold px-6 py-2.5 text-center text-xs font-bold text-dark-forest transition-colors hover:bg-warm-ivory"
                   >
                     {banner.cta_label || "Shop Now"}
