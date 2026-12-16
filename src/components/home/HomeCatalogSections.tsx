@@ -16,6 +16,7 @@ import {
 import { ProductCard } from "@/components/shop/ProductCard";
 import { QuickViewModal } from "@/components/shop/QuickViewModal";
 import { ComboCard } from "@/components/shop/ComboCard";
+import { formatCategoryName } from "@/lib/format-category-name";
 import type {
   Banner,
   Category,
@@ -114,7 +115,7 @@ export function HomeCatalogSections({
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
-                  href={`/#category-${cat.slug}-heading`}
+                  href={`/categories/${cat.slug}`}
                   className="group flex flex-col justify-between rounded-2xl border border-beige-border bg-warm-ivory/70 p-5 transition-all hover:-translate-y-0.5 hover:border-muted-gold hover:bg-natural-beige/70"
                 >
                   <div>
@@ -122,7 +123,7 @@ export function HomeCatalogSections({
                       <Leaf className="h-5 w-5" />
                     </span>
                     <h3 className="mt-4 font-serif text-lg font-bold text-dark-green group-hover:text-deep-green">
-                      {cat.name}
+                      {formatCategoryName(cat.name)}
                     </h3>
                     {cat.description && (
                       <p className="mt-1 line-clamp-2 text-xs text-dark-green/70">

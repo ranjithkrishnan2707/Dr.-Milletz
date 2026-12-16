@@ -6,7 +6,6 @@ import Image from "next/image";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import {
-  Banknote,
   CreditCard,
   LocateFixed,
   Lock,
@@ -104,9 +103,6 @@ export function CheckoutClient({
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [orderNotes, setOrderNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">(
-    razorpayEnabled ? "razorpay" : "cod"
-  );
   const [razorpayScriptReady, setRazorpayScriptReady] = useState(
     () => typeof window !== "undefined" && Boolean(window.Razorpay)
   );
@@ -251,32 +247,9 @@ export function CheckoutClient({
     };
   }
 
-  async function submitCodOrder() {
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildOrderPayload()),
-    });
-
-    const data = (await res.json()) as {
-      orderNumber?: string;
-      error?: string;
-    };
-
-    if (!res.ok || !data.orderNumber) {
-      setErrorMsg(data.error ?? "Could not place order. Please try again.");
-      return;
-    }
-
-    clearCart();
-    router.push(`/order-confirmation/${encodeURIComponent(data.orderNumber)}`);
-  }
-
   async function submitRazorpayOrder() {
     if (!razorpayEnabled) {
-      setErrorMsg(
-        "Razorpay is not configured yet. Please select Cash on Delivery."
-      );
+      setErrorMsg("Online payment is not available right now. Please try again later.");
       return;
     }
 
@@ -285,9 +258,10 @@ export function CheckoutClient({
     if (!RazorpayConstructor || razorpayScriptFailed) {
       setErrorMsg(
         razorpayScriptFailed
-          ? "Could not load Razorpay checkout script. Check your connection or choose Cash on Delivery."
+          ? "Could not load Razorpay checkout. Check your connection and try again."
           : "Razorpay checkout is still loading. Please try again in a second."
       );
+      setSubmitting(false);
       return;
     }
 
@@ -372,7 +346,7 @@ export function CheckoutClient({
         ondismiss: () => {
           setSubmitting(false);
           setErrorMsg(
-            "Payment window was closed before completion. You can try again or choose Cash on Delivery."
+            "Payment window was closed before completion. You can try again."
           );
         },
       },
@@ -382,7 +356,7 @@ export function CheckoutClient({
       setSubmitting(false);
       setErrorMsg(
         failedEvent.error?.description ??
-          "Payment failed. Please try again or use another payment method."
+          "Payment failed. Please try again."
       );
     });
 
@@ -397,15 +371,14 @@ export function CheckoutClient({
       setErrorMsg("Your cart is empty.");
       return;
     }
+    if (!razorpayEnabled) {
+      setErrorMsg("Online payment is not available right now. Please try again later.");
+      return;
+    }
 
     setSubmitting(true);
     try {
-      if (paymentMethod === "razorpay") {
-        await submitRazorpayOrder();
-      } else {
-        await submitCodOrder();
-        setSubmitting(false);
-      }
+      await submitRazorpayOrder();
     } catch {
       setErrorMsg("Network error while placing order. Please try again.");
       setSubmitting(false);
@@ -486,7 +459,7 @@ export function CheckoutClient({
                   type="tel"
                   inputMode="numeric"
                   required
-                  pattern="[0-9]{10}"
+                  pattern="[6-9][0-9]{9}"
                   maxLength={10}
                   value={customerMobile}
                   onChange={(e) =>
@@ -495,6 +468,7 @@ export function CheckoutClient({
                     )
                   }
                   placeholder="10-digit mobile number"
+                  title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9."
                   className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -680,7 +654,7 @@ export function CheckoutClient({
                 <li key={item.key} className="flex gap-3 py-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-natural-beige">
                     <Image
-                      src={item.imageUrl || "/images/dr-milletz-logo.jpg"}
+                      src={item.imageUrl || "/images/dr-milletz-logo.png"}
                       alt={item.name}
                       fill
                       sizes="56px"
@@ -794,61 +768,19 @@ export function CheckoutClient({
                 Payment Method
               </p>
 
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
-                  paymentMethod === "razorpay"
-                    ? "border-deep-green bg-natural-beige/60"
-                    : "border-beige-border bg-warm-ivory/40"
-                } ${!razorpayEnabled ? "cursor-not-allowed opacity-60" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="razorpay"
-                  disabled={!razorpayEnabled || submitting || verifyingPayment}
-                  checked={paymentMethod === "razorpay"}
-                  onChange={() => setPaymentMethod("razorpay")}
-                  className="mt-0.5 accent-deep-green"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-dark-green">
-                    <CreditCard className="h-3.5 w-3.5 text-deep-green" />
-                    <span>Pay Online (Razorpay)</span>
-                  </div>
+              <div className="flex items-start gap-3 rounded-xl border border-deep-green bg-natural-beige/60 p-3 text-xs">
+                <CreditCard className="mt-0.5 h-3.5 w-3.5 shrink-0 text-deep-green" />
+                <div>
+                  <p className="font-semibold text-dark-green">
+                    Pay Online (Razorpay)
+                  </p>
                   <p className="mt-0.5 text-dark-green/70">
                     {razorpayEnabled
                       ? "UPI, Credit/Debit Cards, NetBanking & Wallets — instant confirmation."
-                      : "Unavailable until RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET are configured."}
+                      : "Online payments are temporarily unavailable. Please try again later."}
                   </p>
                 </div>
-              </label>
-
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
-                  paymentMethod === "cod"
-                    ? "border-deep-green bg-natural-beige/60"
-                    : "border-beige-border bg-warm-ivory/40"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="cod"
-                  disabled={submitting || verifyingPayment}
-                  checked={paymentMethod === "cod"}
-                  onChange={() => setPaymentMethod("cod")}
-                  className="mt-0.5 accent-deep-green"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-dark-green">
-                    <Banknote className="h-3.5 w-3.5 text-deep-green" />
-                    <span>Cash on Delivery (COD)</span>
-                  </div>
-                  <p className="mt-0.5 text-dark-green/70">
-                    Pay in cash or UPI upon delivery.
-                  </p>
-                </div>
-              </label>
+              </div>
             </div>
 
             {errorMsg && (
@@ -862,10 +794,8 @@ export function CheckoutClient({
               disabled={
                 submitting ||
                 verifyingPayment ||
-                (paymentMethod === "razorpay" &&
-                  razorpayEnabled &&
-                  !razorpayScriptReady &&
-                  !razorpayScriptFailed)
+                !razorpayEnabled ||
+                (!razorpayScriptReady && !razorpayScriptFailed)
               }
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-deep-green px-6 py-3.5 text-sm font-semibold text-warm-ivory transition-colors hover:bg-deep-green-hover disabled:opacity-60"
             >
@@ -874,12 +804,8 @@ export function CheckoutClient({
                 {verifyingPayment
                   ? "Verifying Payment..."
                   : submitting
-                    ? paymentMethod === "razorpay"
-                      ? "Opening Razorpay..."
-                      : "Placing Order..."
-                    : paymentMethod === "razorpay"
-                      ? `Pay ₹${finalTotalInr.toFixed(2)} with Razorpay`
-                      : "Place Cash on Delivery Order"}
+                    ? "Opening Razorpay..."
+                    : `Pay ₹${finalTotalInr.toFixed(2)} with Razorpay`}
               </span>
             </button>
           </div>

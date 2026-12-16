@@ -87,7 +87,7 @@ function generateOrderNumber(): string {
 }
 
 export interface OrderPaymentOptions {
-  paymentMethod?: "cod" | "razorpay";
+  paymentMethod: "razorpay";
   paymentStatus?: "pending" | "paid" | "failed";
   orderStatus?: OrderStatus;
   razorpayOrderId?: string | null;
@@ -294,7 +294,7 @@ async function prepareGuestOrderQuote(
 
 export async function createGuestOrder(
   payload: CheckoutOrderPayload,
-  paymentOptions?: OrderPaymentOptions
+  paymentOptions: OrderPaymentOptions
 ): Promise<{
   order?: Order;
   error?: string;
@@ -321,7 +321,7 @@ export async function createGuestOrder(
 
   const orderNumber = generateOrderNumber();
   const normalizedMobile = normalizeMobile(payload.customerMobile);
-  const paymentMethod = paymentOptions?.paymentMethod ?? "cod";
+  const paymentMethod = paymentOptions.paymentMethod;
   const paymentStatus = paymentOptions?.paymentStatus ?? "pending";
   const orderStatus: OrderStatus = paymentOptions?.orderStatus ?? "Pending";
 
@@ -511,7 +511,7 @@ export async function createRazorpayCheckoutSession(
   if (amountPaise < 100) {
     return {
       error:
-        "Online payment requires a minimum payable total of ₹1.00. Use Cash on Delivery for ₹0 orders.",
+        "Online payment requires a minimum payable total of ₹1.00.",
       statusCode: 400,
     };
   }

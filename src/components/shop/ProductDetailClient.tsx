@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useCart } from "@/components/providers/CartProvider";
+import { formatCategoryName } from "@/lib/format-category-name";
 import { ProductCard } from "@/components/shop/ProductCard";
 import type { Product, ProductVariant, Review } from "@/types/ecommerce";
 
@@ -49,7 +50,7 @@ export function ProductDetailClient({
   const images =
     product.images.length > 0
       ? product.images
-      : ["/images/dr-milletz-logo.jpg"];
+      : ["/images/dr-milletz-logo.png"];
   const activeImage = images[activeImageIdx] ?? images[0];
 
   const activeVariant = selectedVariant ?? defaultVariant;
@@ -129,52 +130,56 @@ export function ProductDetailClient({
   const fbtProducts = relatedProducts.slice(0, 2);
 
   return (
-    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="lg:col-span-6">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-beige-border bg-natural-beige shadow-sm">
-            <Image
-              src={activeImage}
-              alt={product.name}
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-contain p-2"
-            />
-          </div>
+          <div className="flex w-full min-w-0 flex-col gap-3 xl:flex-row">
+            {images.length > 1 && (
+              <div className="order-2 flex max-w-full gap-2 overflow-x-auto pb-1 xl:order-1 xl:max-h-[500px] xl:w-20 xl:flex-col xl:overflow-y-auto xl:overflow-x-hidden xl:pb-0">
+                {images.map((img, idx) => (
+                  <button
+                    key={img + idx}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-natural-beige xl:h-20 xl:w-20 ${
+                      idx === activeImageIdx
+                        ? "border-deep-green"
+                        : "border-beige-border"
+                    }`}
+                  >
+                    <Image
+                      src={img}
+                      alt={`${product.name} thumbnail ${idx + 1}`}
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
 
-          {images.length > 1 && (
-            <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
-              {images.map((img, idx) => (
-                <button
-                  key={img + idx}
-                  type="button"
-                  onClick={() => setActiveImageIdx(idx)}
-                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-natural-beige ${
-                    idx === activeImageIdx
-                      ? "border-deep-green"
-                      : "border-beige-border"
-                  }`}
-                >
-                  <Image
-                    src={img}
-                    alt={`${product.name} thumbnail ${idx + 1}`}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
+            <div className="relative order-1 aspect-[4/5] w-full min-w-0 flex-1 overflow-hidden rounded-3xl border border-beige-border bg-natural-beige shadow-sm xl:order-2">
+              <Image
+                src={activeImage}
+                alt={product.name}
+                fill
+                preload
+                sizes="(max-width: 1024px) 100vw, 42vw"
+                className="object-contain p-2"
+              />
             </div>
-          )}
+          </div>
         </div>
 
         {/* Purchase Info */}
         <div className="lg:col-span-6">
           <div className="flex items-center justify-between gap-4">
             <span className="rounded-full border border-muted-gold/45 bg-muted-gold-soft px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-gold-dark">
-              {product.category?.name ?? "Dr. Milletz"}
+              {product.category
+                ? formatCategoryName(product.category.name)
+                : "Dr. Milletz"}
             </span>
             <span className="text-xs font-mono text-dark-green/60">
               SKU: {product.sku}
@@ -212,12 +217,15 @@ export function ProductDetailClient({
           <div className="mt-6 rounded-2xl border border-beige-border bg-card-white p-5">
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="text-3xl font-bold text-muted-gold-dark">
-                ₹{discountedPrice.toFixed(0)}
+                Offer ₹{discountedPrice.toFixed(0)}
               </span>
               {originalPrice > discountedPrice && (
                 <>
-                  <span className="text-lg text-dark-green/45 line-through">
-                    ₹{originalPrice.toFixed(0)}
+                  <span className="text-sm text-dark-green/55">
+                    MRP{" "}
+                    <span className="line-through">
+                      ₹{originalPrice.toFixed(0)}
+                    </span>
                   </span>
                   <span className="rounded-full bg-deep-forest px-3 py-0.5 text-xs font-bold text-warm-ivory">
                     Save {discountPercent}%
@@ -299,7 +307,7 @@ export function ProductDetailClient({
                 type="button"
                 disabled={!inStock}
                 onClick={handleBuyNow}
-                className="flex items-center justify-center gap-2 rounded-full bg-muted-gold px-6 py-3.5 text-sm font-bold text-dark-forest transition-colors hover:bg-natural-beige disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-full bg-muted-gold px-6 py-3.5 text-sm font-bold text-dark-forest transition-colors hover:bg-deep-green-hover hover:text-warm-ivory disabled:opacity-50"
               >
                 <Zap className="h-4 w-4" />
                 <span>Buy Now</span>
@@ -325,7 +333,7 @@ export function ProductDetailClient({
 
           <div className="mt-6 rounded-2xl border border-beige-border bg-natural-beige/50 p-5">
             <h2 className="font-serif text-lg font-bold text-dark-green">
-              Approved Benefits
+              What’s Special About Dr. Milletz?
             </h2>
             {product.benefits.length > 0 ? (
               <ul className="mt-3 space-y-2 text-sm text-dark-green/85">
@@ -338,7 +346,7 @@ export function ProductDetailClient({
               </ul>
             ) : (
               <p className="mt-2 text-sm text-dark-green/70">
-                No approved benefits have been added.
+                Product highlights have not been added yet.
               </p>
             )}
           </div>
@@ -364,15 +372,16 @@ export function ProductDetailClient({
               {product.ingredients || "Ingredients managed in Admin Dashboard."}
             </p>
           </div>
-          <div>
-            <h3 className="font-serif text-lg font-bold text-dark-green">
-              Preparation Instructions
-            </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-dark-green/80">
-              {product.preparation_instructions ||
-                "Preparation steps managed in Admin Dashboard."}
-            </p>
-          </div>
+          {product.preparation_instructions.trim() && (
+            <div>
+              <h3 className="font-serif text-lg font-bold text-dark-green">
+                Preparation Instructions
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-dark-green/80">
+                {product.preparation_instructions}
+              </p>
+            </div>
+          )}
           <div>
             <h3 className="font-serif text-lg font-bold text-dark-green">
               Storage Instructions
@@ -433,7 +442,7 @@ export function ProductDetailClient({
                       <div className="flex items-center gap-3">
                         <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-natural-beige">
                           <Image
-                            src={rel.images[0] || "/images/dr-milletz-logo.jpg"}
+                            src={rel.images[0] || "/images/dr-milletz-logo.png"}
                             alt={rel.name}
                             fill
                             sizes="48px"
@@ -462,7 +471,7 @@ export function ProductDetailClient({
                               name: rel.name,
                               weightLabel: rv.weight_label,
                               imageUrl:
-                                rel.images[0] || "/images/dr-milletz-logo.jpg",
+                                rel.images[0] || "/images/dr-milletz-logo.png",
                               originalPriceInr: rv.original_price_inr,
                               unitPriceInr: rv.discounted_price_inr,
                               maxStock: rv.stock_qty,

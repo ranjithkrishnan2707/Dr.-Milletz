@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { formatCategoryName } from "@/lib/format-category-name";
 import type { Category } from "@/types/ecommerce";
 
 const FALLBACK_CATEGORIES: Category[] = [
@@ -114,7 +115,7 @@ export function CategorySlider({ categories }: CategorySliderProps) {
   return (
     <section
       aria-labelledby="category-slider-heading"
-      className="border-b border-beige-border bg-card-white py-9 sm:py-12"
+      className="border-b border-beige-border/70 bg-[linear-gradient(180deg,#fffdf8_0%,#f6f0e3_100%)] py-9 sm:py-12"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
@@ -162,7 +163,7 @@ export function CategorySlider({ categories }: CategorySliderProps) {
             href="/#category-slider-heading"
             className="group flex w-[104px] shrink-0 snap-start flex-col items-center text-center sm:w-32 md:w-36"
           >
-            <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border border-beige-border bg-natural-beige shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-md">
+            <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border border-muted-gold/50 bg-[linear-gradient(135deg,#fffdf8,#eadbbd)] shadow-[0_10px_28px_rgba(146,113,58,0.14)] transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-[0_16px_34px_rgba(146,113,58,0.22)]">
               <ShoppingBag
                 aria-hidden="true"
                 className="h-10 w-10 text-deep-green sm:h-12 sm:w-12"
@@ -181,21 +182,20 @@ export function CategorySlider({ categories }: CategorySliderProps) {
             return (
               <Link
                 key={category.id}
-                href={`/#category-${category.slug}-heading`}
+                href={`/categories/${category.slug}`}
                 className="group flex w-[104px] shrink-0 snap-start flex-col items-center text-center sm:w-32 md:w-36"
               >
-                <span className="relative block aspect-square w-full overflow-hidden rounded-full border border-beige-border bg-warm-ivory shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-md">
+                <span className="relative block aspect-square w-full overflow-hidden rounded-full border border-muted-gold/45 bg-warm-ivory shadow-[0_10px_28px_rgba(9,31,23,0.10)] ring-2 ring-white/70 transition duration-300 group-hover:-translate-y-1 group-hover:border-muted-gold group-hover:shadow-[0_16px_34px_rgba(9,31,23,0.18)]">
                   <Image
                     src={image}
                     alt=""
                     fill
                     sizes="(max-width: 640px) 104px, 144px"
-                    unoptimized={Boolean(category.image_url)}
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </span>
                 <span className="mt-3 text-xs font-semibold leading-snug text-dark-green transition-colors group-hover:text-muted-gold-dark sm:mt-4 sm:text-sm">
-                  {category.name}
+                  {formatCategoryName(category.name)}
                 </span>
               </Link>
             );

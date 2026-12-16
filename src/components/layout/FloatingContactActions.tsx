@@ -1,4 +1,7 @@
+"use client";
+
 import { MessageCircle, Phone } from "lucide-react";
+import { usePathname } from "next/navigation";
 import type { SiteSettings } from "@/types/ecommerce";
 
 interface FloatingContactActionsProps {
@@ -8,10 +11,11 @@ interface FloatingContactActionsProps {
 export function FloatingContactActions({
   settings,
 }: FloatingContactActionsProps) {
+  const pathname = usePathname();
   const whatsappNumber = settings.whatsapp_number.replace(/\D/g, "");
   const phoneNumber = settings.contact_phone.replace(/[^\d+]/g, "");
 
-  if (!whatsappNumber && !phoneNumber) return null;
+  if (pathname === "/checkout" || (!whatsappNumber && !phoneNumber)) return null;
 
   return (
     <div className="fixed bottom-5 right-4 z-50 flex flex-col gap-3 sm:bottom-6 sm:right-6">

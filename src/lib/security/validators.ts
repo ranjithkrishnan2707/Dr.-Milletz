@@ -14,7 +14,7 @@ export const checkoutOrderSchema = z.object({
   customerMobile: z
     .string()
     .trim()
-    .regex(/^[0-9]{10}$/, "Enter a valid 10-digit mobile number"),
+    .regex(/^[6-9][0-9]{9}$/, "Enter a valid 10-digit mobile number"),
   customerEmail: z
     .union([
       z.literal(""),

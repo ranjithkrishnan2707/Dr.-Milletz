@@ -13,7 +13,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Guest Checkout",
   description:
-    "Fast guest checkout with Razorpay online payments, Cash on Delivery, and optional GPS address autofill for Dr. Milletz orders.",
+    "Secure guest checkout with Razorpay online payments and optional GPS address autofill for Dr. Milletz orders.",
 };
 
 async function CheckoutContent() {

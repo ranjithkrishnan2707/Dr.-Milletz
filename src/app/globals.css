@@ -2,24 +2,24 @@
 
 :root {
   /* Dr. Milletz Brand Color Template */
-  --color-deep-forest: #1B3B2B;
-  --color-warm-ivory: #FAF6EE;
-  --color-dark-green: #143324;
-  --color-deep-green: #1E4D36;
-  --color-deep-green-hover: #163A29;
+  --color-deep-forest: #12392A;
+  --color-warm-ivory: #F8F4EA;
+  --color-dark-green: #102B20;
+  --color-deep-green: #1B563D;
+  --color-deep-green-hover: #154831;
   --color-card-white: #FFFFFF;
-  --color-natural-beige: #F2E9D8;
-  --color-beige-border: #E2D5BE;
-  --color-muted-gold: #B89242;
-  --color-muted-gold-dark: #8C6B23;
-  --color-muted-gold-soft: #FBF5E6;
-  --color-dark-forest: #0F261B;
+  --color-natural-beige: #EEE4CF;
+  --color-beige-border: #D9CAB0;
+  --color-muted-gold: #C9A96B;
+  --color-muted-gold-dark: #92713A;
+  --color-muted-gold-soft: #FBF6E9;
+  --color-dark-forest: #091F17;
 
   --background: var(--color-warm-ivory);
   --foreground: var(--color-dark-green);
 
-  --font-display-stack: "Georgia", "Palatino Linotype", "Book Antiqua", serif;
-  --font-sans-stack: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
+  --font-display-stack: "Palatino Linotype", "Book Antiqua", "Baskerville", "Georgia", serif;
+  --font-sans-stack: "Aptos", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
   --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -44,14 +44,89 @@
   --font-mono: var(--font-mono-stack);
 }
 
+@media (min-width: 1280px) {
+  .max-w-7xl {
+    max-width: 80vw;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--background);
+  background:
+    radial-gradient(circle at 12% 6%, rgba(201, 169, 107, 0.12), transparent 22rem),
+    radial-gradient(circle at 88% 18%, rgba(27, 86, 61, 0.08), transparent 26rem),
+    var(--background);
   color: var(--foreground);
   font-family: var(--font-sans-stack);
+  font-size: 0.975rem;
+  line-height: 1.6;
+  font-feature-settings: "kern";
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display-stack);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.premium-header {
+  background:
+    linear-gradient(135deg, rgba(201, 169, 107, 0.08), transparent 38%),
+    linear-gradient(120deg, #091f17 0%, #12392a 58%, #1b563d 100%);
+  backdrop-filter: blur(18px);
+}
+
+.premium-announcement {
+  background:
+    linear-gradient(90deg, rgba(201, 169, 107, 0.12), transparent 18%, transparent 82%, rgba(201, 169, 107, 0.12)),
+    linear-gradient(135deg, #091f17, #12392a);
+}
+
+.premium-section {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 16rem),
+    radial-gradient(circle at 80% 0%, rgba(201, 169, 107, 0.08), transparent 22rem),
+    var(--background);
+}
+
+.premium-card {
+  box-shadow:
+    0 1px 2px rgba(9, 31, 23, 0.04),
+    0 12px 32px rgba(9, 31, 23, 0.08);
+}
+
+.premium-card:hover {
+  box-shadow:
+    0 2px 4px rgba(9, 31, 23, 0.06),
+    0 18px 42px rgba(9, 31, 23, 0.14);
+}
+
+.premium-gold-button {
+  background: linear-gradient(135deg, #d5ba7c 0%, #b08a43 100%);
+  color: #091f17;
+  box-shadow: 0 8px 22px rgba(146, 113, 58, 0.22);
+}
+
+.premium-gold-button:hover {
+  background: linear-gradient(135deg, #dfc58e 0%, #bd9854 100%);
+}
+
+.premium-green-button {
+  background: linear-gradient(135deg, #1b563d 0%, #12392a 100%);
+  color: #fffaf0;
+  box-shadow: 0 8px 22px rgba(18, 57, 42, 0.18);
+}
+
+.premium-green-button:hover {
+  background: linear-gradient(135deg, #236448 0%, #12392a 100%);
 }
 
 *,

@@ -115,7 +115,7 @@ export function CartDrawer() {
                     >
                       <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-natural-beige">
                         <Image
-                          src={item.imageUrl || "/images/dr-milletz-logo.jpg"}
+                          src={item.imageUrl || "/images/dr-milletz-logo.png"}
                           alt={item.name}
                           fill
                           sizes="80px"

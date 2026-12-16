@@ -13,7 +13,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
   const address = settings?.business_address ?? "Hosur, Tamil Nadu, India";
 
   return (
-    <footer className="mt-auto border-t border-muted-gold/35 bg-dark-forest text-warm-ivory">
+    <footer className="premium-header mt-auto border-t border-muted-gold/50 text-warm-ivory shadow-[0_-12px_36px_rgba(9,31,23,0.10)]">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-3">
           <div className="space-y-4">
@@ -66,11 +66,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
                   Frequently Asked Questions
                 </Link>
               </li>
-              <li>
-                <Link href="/admin" className="hover:text-muted-gold">
-                  Admin Portal
-                </Link>
-              </li>
+              
             </ul>
           </div>
 

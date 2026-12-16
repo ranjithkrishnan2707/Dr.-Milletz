@@ -3,12 +3,14 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Upload, Edit3 } from "lucide-react";
+import { ImageCropDialog } from "@/components/admin/ImageCropDialog";
 import type { Category, Product } from "@/types/ecommerce";
 
 interface VariantDraft {
   weight_label: string;
   sku_suffix: string;
   price_inr: string;
+  discount_percent: string;
   stock_qty: number;
 }
 
@@ -22,6 +24,7 @@ export function AdminProductsPanel() {
   const [savedProductPath, setSavedProductPath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<File | null>(null);
 
   // Form state
   const [sku, setSku] = useState("");
@@ -44,6 +47,7 @@ export function AdminProductsPanel() {
       weight_label: "",
       sku_suffix: "",
       price_inr: "",
+      discount_percent: "0",
       stock_qty: 50,
     },
   ]);
@@ -104,6 +108,7 @@ export function AdminProductsPanel() {
         weight_label: "",
         sku_suffix: "",
         price_inr: "",
+        discount_percent: "0",
         stock_qty: 50,
       },
     ]);
@@ -128,12 +133,23 @@ export function AdminProductsPanel() {
     setIsHealthMix(p.is_health_mix);
     setIsActive(p.is_active);
     setVariants(
-      (p.variants ?? []).map((v) => ({
-        weight_label: v.weight_label,
-        sku_suffix: v.sku_suffix,
-        price_inr: String(Number(v.discounted_price_inr)),
-        stock_qty: Number(v.stock_qty),
-      }))
+      (p.variants ?? []).map((v) => {
+        const originalPrice = Number(v.original_price_inr);
+        const discountPercent =
+          originalPrice > 0
+            ? ((originalPrice - Number(v.discounted_price_inr)) /
+                originalPrice) *
+              100
+            : 0;
+
+        return {
+          weight_label: v.weight_label,
+          sku_suffix: v.sku_suffix,
+          price_inr: String(originalPrice),
+          discount_percent: discountPercent.toFixed(2),
+          stock_qty: Number(v.stock_qty),
+        };
+      })
     );
     setShowForm(true);
   }
@@ -168,6 +184,18 @@ export function AdminProductsPanel() {
     e.preventDefault();
     setFeedback(null);
     setSavedProductPath(null);
+
+    if (
+      variants.some(
+        (variant) =>
+          Number(variant.discount_percent) < 0 ||
+          Number(variant.discount_percent) > 100
+      )
+    ) {
+      setFeedback("Discount must be between 0 and 100 percent.");
+      return;
+    }
+
     setSaving(true);
 
     const payload = {
@@ -199,7 +227,12 @@ export function AdminProductsPanel() {
           v.sku_suffix ||
           v.weight_label.trim().replace(/\s+/g, "").toUpperCase(),
         original_price_inr: Number(v.price_inr),
-        discounted_price_inr: Number(v.price_inr),
+        discounted_price_inr: Number(
+          (
+            Number(v.price_inr) *
+            (1 - Number(v.discount_percent) / 100)
+          ).toFixed(2)
+        ),
         stock_qty: v.stock_qty,
         is_default: idx === 0,
         sort_order: idx,
@@ -414,8 +447,9 @@ export function AdminProductsPanel() {
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleImageUpload(file);
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (file) setImageToCrop(file);
                     }}
                   />
                 </label>
@@ -498,7 +532,8 @@ export function AdminProductsPanel() {
                   Weight Variants, Price &amp; Stock
                 </p>
                 <p className="mt-1 text-[11px] text-dark-green/65">
-                  Set a price and available stock for each weight. Stock starts
+                  Set a price, discount percentage, and stock for each weight.
+                  The offer price is calculated from the discount. Stock starts
                   at 50; SKU suffix is generated from weight.
                 </p>
               </div>
@@ -511,6 +546,7 @@ export function AdminProductsPanel() {
                       weight_label: "",
                       sku_suffix: "",
                       price_inr: "",
+                      discount_percent: "0",
                       stock_qty: 50,
                     },
                   ])
@@ -563,6 +599,29 @@ export function AdminProductsPanel() {
                       )
                     }
                     placeholder="Enter price"
+                    className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-dark-green">
+                  <span>Discount (%)</span>
+                  <input
+                    required
+                    name={`variants[${idx}].discount_percent`}
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={v.discount_percent}
+                    onChange={(e) =>
+                      setVariants((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, discount_percent: e.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    placeholder="0"
                     className="mt-1 w-full rounded-lg border border-beige-border px-2.5 py-2 text-sm font-normal"
                   />
                 </label>
@@ -701,6 +760,15 @@ export function AdminProductsPanel() {
           </tbody>
         </table>
       </div>
+      {imageToCrop && (
+        <ImageCropDialog
+          key={`${imageToCrop.name}-${imageToCrop.lastModified}-${imageToCrop.size}`}
+          file={imageToCrop}
+          aspectRatio={4 / 5}
+          onCancel={() => setImageToCrop(null)}
+          onCrop={handleImageUpload}
+        />
+      )}
     </div>
   );
 }

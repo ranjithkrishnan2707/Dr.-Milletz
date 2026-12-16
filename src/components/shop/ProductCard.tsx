@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Eye, Heart, ShoppingBag, Star } from "lucide-react";
 import { useCart } from "@/components/providers/CartProvider";
+import { formatCategoryName } from "@/lib/format-category-name";
 import type { Product, ProductVariant } from "@/types/ecommerce";
 
 interface ProductCardProps {
@@ -29,7 +30,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
       : 0;
   const inStock = (activeVariant?.stock_qty ?? 0) > 0;
   const wishlisted = isWishlisted(product.id);
-  const imageSrc = product.images[0] || "/images/dr-milletz-logo.jpg";
+  const imageSrc = product.images[0] || "/images/dr-milletz-logo.png";
 
   function handleAddToCart() {
     if (!activeVariant || !inStock) return;
@@ -49,18 +50,18 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
   }
 
   return (
-    <article className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-beige-border bg-card-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div className="relative aspect-[4/5] overflow-hidden border-b border-beige-border bg-natural-beige">
+    <article className="premium-card group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-beige-border/70 bg-white transition-all duration-300 hover:-translate-y-1">
+      <div className="relative aspect-[4/5] overflow-hidden border-b border-beige-border/70 bg-[linear-gradient(145deg,#f8f4ea,#e8dcc1)]">
         <Image
           src={imageSrc}
           alt={product.name}
           fill
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw"
+          sizes="(max-width: 639px) 48vw, (max-width: 1023px) 48vw, (max-width: 1279px) 32vw, 20vw"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
 
         {discountPercent > 0 && (
-          <span className="absolute left-3 top-3 rounded-full bg-deep-forest px-2.5 py-1 text-[11px] font-bold text-warm-ivory shadow-xs">
+          <span className="premium-gold-button absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-md">
             {discountPercent}% OFF
           </span>
         )}
@@ -105,7 +106,9 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-wider text-muted-gold-dark sm:text-[11px]">
-              {product.category?.name ?? "Dr. Milletz"}
+              {product.category
+                ? formatCategoryName(product.category.name)
+                : "Dr. Milletz"}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-dark-green/80 sm:text-xs">
               <Star
@@ -155,12 +158,15 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
         <div className="mt-4 border-t border-natural-beige pt-3.5">
           <div className="flex items-baseline justify-between gap-1">
             <div className="flex min-w-0 items-baseline gap-1 sm:gap-2">
-              <span className="text-base font-bold text-muted-gold-dark sm:text-lg">
-                ₹{discountedPrice.toFixed(0)}
+              <span className="text-[11px] font-semibold text-muted-gold-dark sm:text-xs">
+                Offer ₹{discountedPrice.toFixed(0)}
               </span>
               {originalPrice > discountedPrice && (
-                <span className="text-[11px] text-dark-green/45 line-through sm:text-xs">
-                  ₹{originalPrice.toFixed(0)}
+                <span className="text-[11px] text-dark-green/45 sm:text-xs">
+                  MRP{" "}
+                  <span className="line-through">
+                    ₹{originalPrice.toFixed(0)}
+                  </span>
                 </span>
               )}
             </div>
@@ -177,7 +183,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
             type="button"
             disabled={!inStock}
             onClick={handleAddToCart}
-            className="relative z-20 mt-3 flex w-full items-center justify-center gap-1 rounded-full bg-deep-green px-2 py-2.5 text-[11px] font-semibold text-warm-ivory transition-colors hover:bg-deep-green-hover disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-xs"
+            className="premium-green-button relative z-20 mt-3 flex w-full items-center justify-center gap-1 rounded-full px-2 py-2.5 text-[11px] font-semibold transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-xs"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
             <span>{inStock ? "Add to Cart" : "Out of Stock"}</span>

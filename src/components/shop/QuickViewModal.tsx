@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShoppingBag, Star, X } from "lucide-react";
 import { useCart } from "@/components/providers/CartProvider";
+import { formatCategoryName } from "@/lib/format-category-name";
 import type { Product, ProductVariant } from "@/types/ecommerce";
 
 interface QuickViewModalProps {
@@ -26,7 +27,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
       ? selectedVariant
       : product.variants.find((v) => v.is_default) ?? product.variants[0];
 
-  const imageSrc = product.images[0] || "/images/dr-milletz-logo.jpg";
+  const imageSrc = product.images[0] || "/images/dr-milletz-logo.png";
   const inStock = (activeVariant?.stock_qty ?? 0) > 0;
 
   return (
@@ -73,7 +74,9 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
           <div className="flex flex-col justify-between p-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-gold-dark">
-                {product.category?.name ?? "Dr. Milletz"}
+                {product.category
+                  ? formatCategoryName(product.category.name)
+                  : "Dr. Milletz"}
               </p>
               <h3 className="mt-1 font-serif text-2xl font-bold text-dark-green">
                 {product.name}
@@ -124,13 +127,17 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
             <div className="mt-6 border-t border-beige-border pt-4">
               <div className="flex items-baseline gap-2.5">
                 <span className="text-2xl font-bold text-muted-gold-dark">
-                  ₹{Number(activeVariant?.discounted_price_inr ?? 0).toFixed(0)}
+                  Offer ₹
+                  {Number(activeVariant?.discounted_price_inr ?? 0).toFixed(0)}
                 </span>
                 {activeVariant &&
                   activeVariant.original_price_inr >
                     activeVariant.discounted_price_inr && (
-                    <span className="text-sm text-dark-green/45 line-through">
-                      ₹{Number(activeVariant.original_price_inr).toFixed(0)}
+                    <span className="text-sm text-dark-green/55">
+                      MRP{" "}
+                      <span className="line-through">
+                        ₹{Number(activeVariant.original_price_inr).toFixed(0)}
+                      </span>
                     </span>
                   )}
               </div>

@@ -9,7 +9,6 @@ import type { Banner } from "@/types/ecommerce";
 interface CarouselSlide {
   src: string;
   alt: string;
-  unoptimized?: boolean;
 }
 
 type SlideDirection = 1 | -1;
@@ -43,7 +42,6 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
           {
             src: banner.image_url,
             alt: banner.title || "Dr. Milletz featured image",
-            unoptimized: true,
           },
         ]
       : []
@@ -93,9 +91,11 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
     <section
       aria-label="Featured Dr. Milletz images"
       aria-roledescription="carousel"
-      className="relative w-full overflow-hidden bg-warm-ivory"
+      className="relative w-full overflow-hidden bg-dark-forest"
     >
-      <div className="relative aspect-[4/3] w-full sm:aspect-[3/2]">
+      <div className="relative aspect-[2/1] w-full sm:aspect-[16/7] lg:aspect-auto lg:h-[75vh]">
+        <div className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(90deg,rgba(9,31,23,0.26),transparent_28%,transparent_72%,rgba(9,31,23,0.18)]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-24 bg-[linear-gradient(180deg,transparent,rgba(9,31,23,0.38))]" />
         <AnimatePresence mode="sync" initial={false} custom={direction}>
           <motion.div
             key={`${activeSlide.src}-${activeIndex}`}
@@ -120,8 +120,7 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
                 src={activeSlide.src}
                 alt={activeSlide.alt}
                 fill
-                loading={activeIndex === 0 ? "eager" : "lazy"}
-                unoptimized={activeSlide.unoptimized}
+                preload={activeIndex === 0}
                 sizes="100vw"
                 className="object-cover"
               />

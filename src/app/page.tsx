@@ -32,7 +32,7 @@ export default async function HomePage() {
     name: settings.brand_name,
     description: settings.tagline,
     url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://drmilletz.com",
-    logo: "/images/dr-milletz-logo.jpg",
+    logo: "/images/dr-milletz-logo.png",
     contactPoint: {
       "@type": "ContactPoint",
       telephone: settings.contact_phone,
@@ -51,7 +51,7 @@ export default async function HomePage() {
         text={settings.announcement_text}
         active={settings.announcement_active}
       />
-      <SiteHeader categories={categories} />
+      <SiteHeader categories={categories} products={products} />
       <main className="flex-1">
         <HeroCarousel banners={banners} />
         <CategorySlider categories={categories} />

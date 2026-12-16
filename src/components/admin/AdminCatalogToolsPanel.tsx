@@ -9,6 +9,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { Trash2 } from "lucide-react";
+import { ImageCropDialog } from "@/components/admin/ImageCropDialog";
 import type {
   Banner,
   Category,
@@ -59,6 +60,10 @@ export function AdminCatalogToolsPanel() {
   const [catImageUrl, setCatImageUrl] = useState("");
   const [catUploading, setCatUploading] = useState(false);
   const catFileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingCrop, setPendingCrop] = useState<{
+    file: File;
+    target: "category" | "banner";
+  } | null>(null);
 
   // Coupon quick form
   const [couponCode, setCouponCode] = useState("");
@@ -331,12 +336,13 @@ export function AdminCatalogToolsPanel() {
               <input
                 ref={catFileInputRef}
                 type="file"
-                required
                 accept="image/jpeg,image/png,image/webp"
                 disabled={catUploading}
-                onChange={(e) =>
-                  handleCategoryImageUpload(e.target.files?.[0])
-                }
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) setPendingCrop({ file, target: "category" });
+                }}
                 className="mt-1.5 block w-full rounded-xl border border-beige-border bg-warm-ivory px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-natural-beige file:px-3 file:py-1.5 file:font-semibold file:text-dark-green"
               />
             </label>
@@ -480,7 +486,11 @@ export function AdminCatalogToolsPanel() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 disabled={bannerUploading}
-                onChange={(e) => handleBannerImageUpload(e.target.files?.[0])}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) setPendingCrop({ file, target: "banner" });
+                }}
                 className="mt-1.5 block w-full rounded-xl border border-beige-border bg-warm-ivory px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-natural-beige file:px-3 file:py-1.5 file:font-semibold file:text-dark-green"
               />
             </label>
@@ -718,6 +728,19 @@ export function AdminCatalogToolsPanel() {
           ))}
         </div>
       </section>
+      {pendingCrop && (
+        <ImageCropDialog
+          key={`${pendingCrop.file.name}-${pendingCrop.file.lastModified}-${pendingCrop.file.size}`}
+          file={pendingCrop.file}
+          aspectRatio={pendingCrop.target === "category" ? 1 : 16 / 7}
+          onCancel={() => setPendingCrop(null)}
+          onCrop={(file) =>
+            pendingCrop.target === "category"
+              ? handleCategoryImageUpload(file)
+              : handleBannerImageUpload(file)
+          }
+        />
+      )}
     </div>
   );
 }

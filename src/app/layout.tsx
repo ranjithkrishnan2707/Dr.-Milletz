@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     description:
       "Pure homemade millet mixes, herbal instant drinks, malts, and traditional masalas crafted with zero preservatives.",
     type: "website",
-    images: ["/images/dr-milletz-logo.jpg"],
+    images: ["/images/dr-milletz-logo.png"],
   },
 };
 
