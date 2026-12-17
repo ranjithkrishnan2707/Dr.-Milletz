@@ -14,7 +14,7 @@ export const checkoutOrderSchema = z.object({
   customerMobile: z
     .string()
     .trim()
-    .regex(/^[6-9][0-9]{9}$/, "Enter a valid 10-digit mobile number"),
+    .regex(/^[0-9]{1,15}$/, "Enter a valid phone number using digits only"),
   customerEmail: z
     .union([
       z.literal(""),
@@ -22,22 +22,54 @@ export const checkoutOrderSchema = z.object({
     ])
     .optional()
     .default(""),
+  country: z.string().trim().min(2, "Country is required").max(100),
   addressLine: z.string().trim().min(4, "Address is required").max(300),
   houseFlat: z.string().trim().max(100).optional().default(""),
   street: z.string().trim().max(150).optional().default(""),
   area: z.string().trim().max(150).optional().default(""),
   city: z.string().trim().min(2, "City is required").max(100),
-  district: z.string().trim().max(100).optional().default(""),
+  district: z.string().trim().min(2, "District is required").max(100),
+  taluk: z.string().trim().max(100).optional().default(""),
   state: z.string().trim().min(2, "State is required").max(100),
   pinCode: z
     .string()
     .trim()
-    .regex(/^[0-9]{6}$/, "Enter a valid 6-digit PIN code"),
+    .max(20)
+    .optional()
+    .default(""),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   orderNotes: z.string().trim().max(500).optional().default(""),
   couponCode: z.string().trim().max(40).optional().nullable(),
   items: z.array(checkoutItemSchema).min(1, "Cart cannot be empty").max(40),
+}).superRefine((order, context) => {
+  if (
+    order.country.toLowerCase() === "india" &&
+    !/^[0-9]{10}$/.test(order.customerMobile)
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "Enter a valid 10-digit mobile number",
+      path: ["customerMobile"],
+    });
+  }
+
+  if (order.country.toLowerCase() === "india") {
+    if (!/^[0-9]{6}$/.test(order.pinCode)) {
+      context.addIssue({
+        code: "custom",
+        message: "Enter a valid 6-digit PIN code",
+        path: ["pinCode"],
+      });
+    }
+    if (!order.area.trim()) {
+      context.addIssue({
+        code: "custom",
+        message: "Select a city or area",
+        path: ["area"],
+      });
+    }
+  }
 });
 
 export const razorpayVerifySchema = z.object({

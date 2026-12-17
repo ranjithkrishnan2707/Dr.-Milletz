@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
       city: addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? "",
       district: addr.state_district ?? addr.county ?? "",
       state: addr.state ?? "",
-      pinCode: (addr.postcode ?? "").replace(/\D/g, "").slice(0, 6),
+      pinCode: addr.postcode ?? "",
+      country: addr.country ?? "",
     });
   } catch {
     return Response.json(

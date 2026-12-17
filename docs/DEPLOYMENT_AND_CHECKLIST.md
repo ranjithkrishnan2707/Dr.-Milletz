@@ -45,12 +45,30 @@ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
 - Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are enforced in `next.config.ts`.
 - Enable automated daily MongoDB Atlas backups.
 
-## 4. Scalability & Load Testing (~1,000 Concurrent Users)
+## 4. Checkout Location Directory
+
+India address choices and PIN validation use the Department of Posts,
+Government of India, **All India Pincode Directory**, distributed under the
+[Government Open Data License - India](https://www.data.gov.in/Godl). The
+compressed source snapshot is `public/data/india-post-pincode-directory.csv.gz`;
+it includes post office, PIN, Taluk, district, and state fields. Refresh it
+from the official CSV and redeploy with:
+
+```bash
+npm run update:india-post-directory
+```
+
+The update script validates the required columns and minimum record count
+before replacing the existing snapshot. Other countries use the complete ISO
+3166-1 country list; state, district, Taluk, city/area, and postal code are
+entered as text because the India Post directory does not cover them.
+
+## 5. Scalability & Load Testing (~1,000 Concurrent Users)
 
 - For multi-instance edge rate limiting beyond single-node memory (`src/lib/security/rate-limit.ts`), swap the bucket store to Upstash Redis.
 - Run a k6 or Artillery load test against `/`, `/api/products`, and `/api/orders` before launch to validate pool sizing and Vercel concurrency limits.
 
-## 5. Pre-Launch Verification Checklist
+## 6. Pre-Launch Verification Checklist
 
 - [ ] `npx tsc --noEmit`, `npm run lint`, and `npm run build` pass cleanly.
 - [ ] Homepage categories and product cards, variants, cart persistence, and guest checkout tested across mobile, tablet, and desktop viewports.

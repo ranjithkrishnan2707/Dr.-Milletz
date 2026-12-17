@@ -1,6 +1,10 @@
 import { createRazorpayCheckoutSession } from "@/lib/db/orders";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { checkoutOrderSchema } from "@/lib/security/validators";
+import {
+  findIndiaPostLocationsByPin,
+  getIndiaPostDirectory,
+} from "@/lib/location/india-post-directory";
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -28,6 +32,33 @@ export async function POST(request: Request) {
       },
       { status: 400 }
     );
+  }
+
+  if (parsed.data.country.toLowerCase() === "india") {
+    const normalize = (value: string) =>
+      value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const pinMatches = findIndiaPostLocationsByPin(
+      await getIndiaPostDirectory(),
+      parsed.data.pinCode
+    );
+    const addressMatches = pinMatches.some(
+      (location) =>
+        normalize(location.state) === normalize(parsed.data.state) &&
+        normalize(location.district) === normalize(parsed.data.district) &&
+        normalize(location.area) ===
+          normalize(parsed.data.area || parsed.data.city) &&
+        (!location.taluk ||
+          normalize(location.taluk) === normalize(parsed.data.taluk))
+    );
+    if (!addressMatches) {
+      return Response.json(
+        {
+          error:
+            "The PIN code does not match the selected India Post state, district, Taluk, and area.",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   const session = await createRazorpayCheckoutSession(parsed.data);

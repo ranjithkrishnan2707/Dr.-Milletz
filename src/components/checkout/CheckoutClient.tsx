@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import countries from "i18n-iso-countries";
+import enLocale from "i18n-iso-countries/langs/en.json";
 import Link from "next/link";
 import Image from "next/image";
 import Script from "next/script";
@@ -39,7 +41,6 @@ interface RazorpayCheckoutOptions {
   order_id: string;
   prefill?: {
     name?: string;
-    email?: string;
     contact?: string;
   };
   notes?: Record<string, string>;
@@ -71,6 +72,58 @@ interface CheckoutClientProps {
   brandName?: string;
 }
 
+interface IndiaPostAreaOption {
+  name: string;
+  pinCodes: string[];
+}
+
+interface IndiaPostLocation {
+  area: string;
+  pinCode: string;
+  taluk: string;
+  district: string;
+  state: string;
+}
+
+interface LocationOptionsResult<T> {
+  key: string;
+  options: T[];
+}
+
+countries.registerLocale(enLocale);
+const emptyLocationOptions: string[] = [];
+const countryOptions = Object.entries(countries.getNames("en")).sort((a, b) =>
+  a[1].localeCompare(b[1])
+);
+const countryNameByCode = new Map(countryOptions);
+const indiaCountryCode = countries.getAlpha2Code("India", "en") ?? "IN";
+const formControlClass =
+  "mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm";
+
+async function fetchIndiaPostOptions<T>(
+  params: URLSearchParams,
+  signal?: AbortSignal
+): Promise<T[]> {
+  const response = await fetch(`/api/location-data?${params.toString()}`, {
+    signal,
+  });
+  const data = (await response.json()) as {
+    options?: T[];
+    error?: string;
+  };
+  if (!response.ok) {
+    throw new Error(data.error ?? "Could not load postal location options.");
+  }
+  if (!Array.isArray(data.options)) {
+    throw new Error("Postal location response was incomplete.");
+  }
+  return data.options;
+}
+
+function normalizeLocationName(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 export function CheckoutClient({
   razorpayEnabled,
   brandName = "Dr. Milletz",
@@ -91,14 +144,24 @@ export function CheckoutClient({
 
   const [customerName, setCustomerName] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
-  const [houseFlat, setHouseFlat] = useState("");
-  const [street, setStreet] = useState("");
+  const [countryCode, setCountryCode] = useState(indiaCountryCode);
+  const [countryName, setCountryName] = useState(
+    countryNameByCode.get(indiaCountryCode) ?? "India"
+  );
+  const [stateOptionsResult, setStateOptionsResult] =
+    useState<LocationOptionsResult<string> | null>(null);
+  const [districtOptionsResult, setDistrictOptionsResult] =
+    useState<LocationOptionsResult<string> | null>(null);
+  const [talukOptionsResult, setTalukOptionsResult] =
+    useState<LocationOptionsResult<string> | null>(null);
+  const [areaOptionsResult, setAreaOptionsResult] =
+    useState<LocationOptionsResult<IndiaPostAreaOption> | null>(null);
+  const [stateName, setStateName] = useState("");
+  const [district, setDistrict] = useState("");
+  const [taluk, setTaluk] = useState("");
   const [area, setArea] = useState("");
   const [addressLine, setAddressLine] = useState("");
   const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [stateName, setStateName] = useState("");
   const [pinCode, setPinCode] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
@@ -116,6 +179,232 @@ export function CheckoutClient({
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const stateOptions =
+    stateOptionsResult?.key === countryCode
+      ? stateOptionsResult.options
+      : emptyLocationOptions;
+  const districtOptionsKey =
+    countryCode === indiaCountryCode && stateName
+      ? `${countryCode}:${stateName}`
+      : "";
+  const districtOptions =
+    districtOptionsResult?.key === districtOptionsKey && districtOptionsKey
+      ? districtOptionsResult.options
+      : emptyLocationOptions;
+  const talukOptionsKey =
+    countryCode === indiaCountryCode && stateName && district
+      ? JSON.stringify([stateName, district])
+      : "";
+  const talukOptions =
+    talukOptionsResult?.key === talukOptionsKey && talukOptionsKey
+      ? talukOptionsResult.options
+      : emptyLocationOptions;
+  const areasOptionsKey =
+    countryCode === indiaCountryCode &&
+    stateName &&
+    district &&
+    talukOptionsResult?.key === talukOptionsKey &&
+    (talukOptions.length === 0 || Boolean(taluk))
+      ? JSON.stringify([stateName, district, taluk])
+      : "";
+  const areaOptions =
+    areaOptionsResult?.key === areasOptionsKey && areasOptionsKey
+      ? areaOptionsResult.options
+      : [];
+  const statesLoading =
+    countryCode === indiaCountryCode &&
+    stateOptionsResult?.key !== countryCode;
+  const districtsLoading =
+    Boolean(districtOptionsKey) &&
+    districtOptionsResult?.key !== districtOptionsKey;
+  const taluksLoading =
+    Boolean(talukOptionsKey) && talukOptionsResult?.key !== talukOptionsKey;
+  const areasLoading =
+    Boolean(areasOptionsKey) && areaOptionsResult?.key !== areasOptionsKey;
+
+  useEffect(() => {
+    if (countryCode !== indiaCountryCode) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({ level: "states" });
+    void fetchIndiaPostOptions<string>(params, controller.signal)
+      .then((options) => {
+        if (!controller.signal.aborted) {
+          setStateOptionsResult({ key: countryCode, options });
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (controller.signal.aborted) return;
+        setStateOptionsResult({ key: countryCode, options: [] });
+        setLocationMsg(
+          error instanceof Error
+            ? error.message
+            : "Could not load states from the India Post directory."
+        );
+      });
+
+    return () => controller.abort();
+  }, [countryCode]);
+
+  useEffect(() => {
+    if (!districtOptionsKey) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      level: "districts",
+      state: stateName,
+    });
+    void fetchIndiaPostOptions<string>(params, controller.signal)
+      .then((options) => {
+        if (!controller.signal.aborted) {
+          setDistrictOptionsResult({ key: districtOptionsKey, options });
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (controller.signal.aborted) return;
+        setDistrictOptionsResult({ key: districtOptionsKey, options: [] });
+        setLocationMsg(
+          error instanceof Error
+            ? error.message
+            : "Could not load districts from the India Post directory."
+        );
+      });
+
+    return () => controller.abort();
+  }, [districtOptionsKey, stateName]);
+
+  useEffect(() => {
+    if (!talukOptionsKey) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      level: "taluks",
+      state: stateName,
+      district,
+    });
+    void fetchIndiaPostOptions<string>(params, controller.signal)
+      .then((options) => {
+        if (!controller.signal.aborted) {
+          setTalukOptionsResult({ key: talukOptionsKey, options });
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (controller.signal.aborted) return;
+        setTalukOptionsResult({ key: talukOptionsKey, options: [] });
+        setLocationMsg(
+          error instanceof Error
+            ? error.message
+            : "Could not load taluks from the India Post directory."
+        );
+      });
+
+    return () => controller.abort();
+  }, [talukOptionsKey, stateName, district]);
+
+  useEffect(() => {
+    if (!areasOptionsKey) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      level: "areas",
+      state: stateName,
+      district,
+      ...(talukOptions.includes(taluk) && taluk ? { taluk } : {}),
+    });
+    void fetchIndiaPostOptions<IndiaPostAreaOption>(params, controller.signal)
+      .then((options) => {
+        if (!controller.signal.aborted) {
+          setAreaOptionsResult({ key: areasOptionsKey, options });
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (controller.signal.aborted) return;
+        setAreaOptionsResult({ key: areasOptionsKey, options: [] });
+        setLocationMsg(
+          error instanceof Error
+            ? error.message
+            : "Could not load areas from the India Post directory."
+        );
+      });
+
+    return () => controller.abort();
+  }, [
+    areasOptionsKey,
+    stateName,
+    district,
+    taluk,
+    talukOptions,
+  ]);
+
+  function clearLocationChildren() {
+    setDistrict("");
+    setTaluk("");
+    setArea("");
+    setCity("");
+    setPinCode("");
+    setLatitude(null);
+    setLongitude(null);
+  }
+
+  function handleCountryChange(nextCountryCode: string) {
+    setCountryCode(nextCountryCode);
+    setCountryName(countryNameByCode.get(nextCountryCode) ?? "");
+    setStateName("");
+    setDistrict("");
+    setTaluk("");
+    setArea("");
+    setCity("");
+    setPinCode("");
+    setLatitude(null);
+    setLongitude(null);
+    setLocationMsg(null);
+  }
+
+  function handleStateChange(nextState: string) {
+    setStateName(nextState);
+    clearLocationChildren();
+  }
+
+  function handleDistrictChange(nextDistrict: string) {
+    setDistrict(nextDistrict);
+    setTaluk("");
+    setArea("");
+    setCity("");
+    setPinCode("");
+    setLatitude(null);
+    setLongitude(null);
+  }
+
+  function handleTalukChange(nextTaluk: string) {
+    setTaluk(nextTaluk);
+    setArea("");
+    setCity("");
+    setPinCode("");
+    setLatitude(null);
+    setLongitude(null);
+  }
+
+  function handleAreaChange(nextArea: string) {
+    const option = areaOptions.find((item) => item.name === nextArea);
+    setArea(nextArea);
+    setCity(nextArea);
+    setPinCode(option?.pinCodes.length === 1 ? option.pinCodes[0] : "");
+    setLatitude(null);
+    setLongitude(null);
+  }
+
   async function handleUseCurrentLocation() {
     setLocationMsg(null);
     if (!("geolocation" in navigator)) {
@@ -129,8 +418,10 @@ export function CheckoutClient({
         try {
           const lat = pos.coords.latitude;
           const lon = pos.coords.longitude;
-          setLatitude(lat);
-          setLongitude(lon);
+          const accuracyNotice =
+            pos.coords.accuracy > 100
+              ? `GPS accuracy is poor (${Math.round(pos.coords.accuracy)} m). Verify the location carefully. `
+              : `GPS accuracy is about ${Math.round(pos.coords.accuracy)} m. `;
 
           const res = await fetch(
             `/api/geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
@@ -144,6 +435,7 @@ export function CheckoutClient({
             district?: string;
             state?: string;
             pinCode?: string;
+            country?: string;
             error?: string;
           };
 
@@ -154,20 +446,162 @@ export function CheckoutClient({
             return;
           }
 
-          if (data.houseFlat) setHouseFlat(data.houseFlat);
-          if (data.street) setStreet(data.street);
-          if (data.area) setArea(data.area);
-          if (data.addressLine) setAddressLine(data.addressLine);
-          if (data.city) setCity(data.city);
-          if (data.district) setDistrict(data.district);
-          if (data.state) setStateName(data.state);
-          if (data.pinCode) setPinCode(data.pinCode);
+          const resolvedCountry = data.country
+            ? countries.getAlpha2Code(data.country, "en") ??
+              countryOptions.find(
+                ([, name]) => name.toLowerCase() === data.country?.toLowerCase()
+              )?.[0]
+            : undefined;
+          if (data.country && !resolvedCountry) {
+            setLocationMsg(
+              `The detected country (${data.country}) is not in the country list. Select the country and enter the location manually.`
+            );
+            return;
+          }
+
+          setStateName("");
+          setDistrict("");
+          setTaluk("");
+          setArea("");
+          setCity("");
+          setPinCode("");
+          if (resolvedCountry) {
+            setCountryCode(resolvedCountry);
+            setCountryName(
+              countryNameByCode.get(resolvedCountry) ?? data.country ?? ""
+            );
+          }
+          setAddressLine(
+            [data.houseFlat, data.street, data.area || data.city]
+              .filter(Boolean)
+              .join(", ")
+          );
+          setLatitude(lat);
+          setLongitude(lon);
+
+          if (
+            (resolvedCountry ?? countryCode) === indiaCountryCode &&
+            data.pinCode &&
+            /^[0-9]{6}$/.test(data.pinCode)
+          ) {
+            const lookupParams = new URLSearchParams({
+              pinCode: data.pinCode,
+            });
+            const lookupResponse = await fetch(
+              `/api/location-data?${lookupParams.toString()}`
+            );
+            const lookupData = (await lookupResponse.json()) as {
+              locations?: IndiaPostLocation[];
+              error?: string;
+            };
+            if (!lookupResponse.ok || !Array.isArray(lookupData.locations)) {
+              throw new Error(
+                lookupData.error ?? "Could not verify the detected PIN code."
+              );
+            }
+
+            const matchingDistricts = lookupData.locations.filter(
+              (location) =>
+                (!data.state ||
+                  normalizeLocationName(location.state) ===
+                    normalizeLocationName(data.state)) &&
+                (!data.district ||
+                  normalizeLocationName(location.district) ===
+                    normalizeLocationName(data.district))
+            );
+            const matchingParents = new Map<
+              string,
+              { state: string; district: string }
+            >();
+            for (const location of matchingDistricts) {
+              matchingParents.set(
+                `${location.state}:${location.district}`,
+                { state: location.state, district: location.district }
+              );
+            }
+            if (matchingParents.size === 1) {
+              const parent = [...matchingParents.values()][0];
+              const matchedState = parent.state;
+              const matchedDistrict = parent.district;
+              setStateName(matchedState);
+              setDistrict(matchedDistrict);
+
+              const candidates = matchingDistricts.filter(
+                (location) =>
+                    location.state === matchedState &&
+                    location.district === matchedDistrict
+              );
+              const detectedArea = data.area || data.city || "";
+              const matchingAreas = candidates.filter(
+                (location) =>
+                  detectedArea &&
+                  normalizeLocationName(location.area) ===
+                    normalizeLocationName(detectedArea)
+              );
+              const uniqueAreaPins = new Map<string, IndiaPostLocation>();
+              for (const location of matchingAreas) {
+                uniqueAreaPins.set(
+                  `${location.area}:${location.taluk}:${location.pinCode}`,
+                  location
+                );
+              }
+              if (uniqueAreaPins.size === 1) {
+                const match = [...uniqueAreaPins.values()][0];
+                setTaluk(match.taluk || "__unassigned__");
+                setArea(match.area);
+                setCity(match.area);
+                setPinCode(match.pinCode);
+                setLocationMsg(
+                  `${accuracyNotice}The postal area and PIN were checked against India Post. Review and edit the address before placing your order.`
+                );
+                return;
+              }
+
+              setTaluk("");
+              setArea("");
+              setCity("");
+              setPinCode("");
+              setLocationMsg(
+                `${accuracyNotice}The detected PIN matches this district, but has multiple or unconfirmed postal areas. Choose your Taluk and City/Area below to fill the verified PIN. Review the address before placing your order.`
+              );
+              return;
+            }
+
+            setStateName("");
+            setDistrict("");
+            setTaluk("");
+            setArea("");
+            setCity("");
+            setPinCode("");
+            setLocationMsg(
+              `${accuracyNotice}The detected PIN did not uniquely match the reverse-geocoded district and state in India Post data. Choose your state, district, Taluk, and area below to set a verified PIN.`
+            );
+            return;
+          }
+
+          if ((resolvedCountry ?? countryCode) === indiaCountryCode) {
+            setLocationMsg(
+              `${accuracyNotice}No verified six-digit PIN was returned. Choose your state, district, Taluk, and area below to set a PIN from India Post.`
+            );
+            return;
+          }
+
+          if ((resolvedCountry ?? countryCode) !== indiaCountryCode) {
+            setStateName(data.state ?? "");
+            setDistrict(data.district ?? "");
+            setTaluk("");
+            setArea(data.area ?? "");
+            setCity(data.city ?? "");
+            setPinCode(data.pinCode ?? "");
+          }
 
           setLocationMsg(
-            "Location detected and address fields updated. You may edit any field manually."
+            `${accuracyNotice}Review and edit the address before placing your order.`
           );
         } catch {
-          setLocationMsg("Location lookup failed. You can enter your address manually.");
+          setLocationMsg(
+            "Location lookup or PIN verification failed. Please choose your location manually."
+          );
         } finally {
           setLocating(false);
         }
@@ -178,7 +612,7 @@ export function CheckoutClient({
           "Location permission declined or unavailable. Please fill in your address below."
         );
       },
-      { enableHighAccuracy: true, timeout: 10_000 }
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }
     );
   }
 
@@ -219,20 +653,30 @@ export function CheckoutClient({
   }
 
   function buildOrderPayload() {
+    const selectedTaluk = taluk === "__unassigned__" ? "" : taluk;
     return {
       customerName,
       customerMobile,
-      customerEmail,
-      addressLine:
-        addressLine.trim() ||
-        [houseFlat, street, area].filter(Boolean).join(", "),
-      houseFlat,
-      street,
+      country: countryName,
+      taluk: selectedTaluk,
+      addressLine: [
+        addressLine.trim(),
+        area || city,
+        selectedTaluk,
+        district,
+        stateName,
+        countryName,
+        pinCode,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      houseFlat: "",
+      street: "",
       area,
       city,
       district,
       state: stateName,
-      pinCode,
+      pinCode: pinCode.trim(),
       latitude,
       longitude,
       orderNotes,
@@ -300,7 +744,6 @@ export function CheckoutClient({
       order_id: data.razorpayOrderId,
       prefill: {
         name: customerName.trim(),
-        ...(customerEmail.trim() ? { email: customerEmail.trim() } : {}),
         contact: customerMobile.trim(),
       },
       theme: {
@@ -459,30 +902,31 @@ export function CheckoutClient({
                   type="tel"
                   inputMode="numeric"
                   required
-                  pattern="[6-9][0-9]{9}"
-                  maxLength={10}
+                  pattern={
+                    countryCode === indiaCountryCode
+                      ? "[0-9]{10}"
+                      : "[0-9]{1,15}"
+                  }
+                  maxLength={countryCode === indiaCountryCode ? 10 : 15}
                   value={customerMobile}
                   onChange={(e) =>
                     setCustomerMobile(
-                      e.target.value.replace(/\D/g, "").slice(0, 10)
+                      e.target.value
+                        .replace(/\D/g, "")
+                        .slice(0, countryCode === indiaCountryCode ? 10 : 15)
                     )
                   }
-                  placeholder="10-digit mobile number"
-                  title="Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9."
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  Email Address (Optional)
-                </label>
-                <input
-                  type="email"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="you@example.com (optional)"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
+                  placeholder={
+                    countryCode === indiaCountryCode
+                      ? "10-digit mobile number"
+                      : "Phone number (digits only)"
+                  }
+                  title={
+                    countryCode === indiaCountryCode
+                      ? "Enter exactly 10 digits."
+                      : "Enter up to 15 digits."
+                  }
+                  className={formControlClass}
                 />
               </div>
             </div>
@@ -492,7 +936,7 @@ export function CheckoutClient({
           <section className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-xl font-bold text-dark-green">
-                2. Delivery Address
+                2. Delivery Location
               </h2>
               <button
                 type="button"
@@ -516,114 +960,229 @@ export function CheckoutClient({
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  Full Address *
+                  Address *
                 </label>
                 <input
                   type="text"
                   required
                   value={addressLine}
                   onChange={(e) => setAddressLine(e.target.value)}
+                  maxLength={200}
                   placeholder="House/Flat, Street, Landmark"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
+                  className={formControlClass}
                 />
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  House / Flat No.
+                  Country *
                 </label>
-                <input
-                  type="text"
-                  value={houseFlat}
-                  onChange={(e) => setHouseFlat(e.target.value)}
-                  placeholder="e.g. 12B / Flat 4"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                <select
+                  value={countryCode}
+                  onChange={(e) => handleCountryChange(e.target.value)}
+                  className={formControlClass}
+                >
+                  {countryOptions.map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  Street
+                  State / Province *
                 </label>
-                <input
-                  type="text"
-                  value={street}
-                  onChange={(e) => setStreet(e.target.value)}
-                  placeholder="Street / Road name"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                {countryCode === indiaCountryCode ? (
+                  <select
+                    required
+                    value={stateName}
+                    onChange={(e) => handleStateChange(e.target.value)}
+                    disabled={statesLoading}
+                    className={formControlClass}
+                  >
+                    <option value="">
+                      {statesLoading ? "Loading states..." : "Select a state"}
+                    </option>
+                    {stateOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={stateName}
+                    onChange={(e) => handleStateChange(e.target.value)}
+                    placeholder="State / province"
+                    className={formControlClass}
+                  />
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  Area / Locality
+                  District / County *
                 </label>
-                <input
-                  type="text"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  placeholder="Area / Colony"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                {countryCode === indiaCountryCode ? (
+                  <select
+                    required
+                    value={district}
+                    onChange={(e) => handleDistrictChange(e.target.value)}
+                    disabled={!stateName || districtsLoading}
+                    className={formControlClass}
+                  >
+                    <option value="">
+                      {districtsLoading
+                        ? "Loading districts..."
+                        : "Select a district"}
+                    </option>
+                    {districtOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={district}
+                    onChange={(e) => handleDistrictChange(e.target.value)}
+                    placeholder="District / county"
+                    className={formControlClass}
+                  />
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  City *
+                  Taluk / Subdistrict
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="City"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                {countryCode !== indiaCountryCode ? (
+                  <input
+                    type="text"
+                    value={taluk}
+                    onChange={(e) => handleTalukChange(e.target.value)}
+                    placeholder="Taluk / subdistrict"
+                    className={formControlClass}
+                  />
+                ) : talukOptions.length > 0 || taluksLoading ? (
+                  <select
+                    value={taluk}
+                    onChange={(e) => handleTalukChange(e.target.value)}
+                    disabled={!district || taluksLoading}
+                    className={formControlClass}
+                  >
+                    <option value="">
+                      {taluksLoading
+                        ? "Loading Taluks..."
+                        : "Select a Taluk"}
+                    </option>
+                    {talukOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option === "__unassigned__"
+                          ? "Not listed in postal data"
+                          : option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={taluk}
+                    onChange={(e) => handleTalukChange(e.target.value)}
+                    disabled={!district}
+                    placeholder="Not listed in postal data"
+                    className={formControlClass}
+                  />
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  District
+                  City / Area *
                 </label>
-                <input
-                  type="text"
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="District"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                {countryCode !== indiaCountryCode ? (
+                  <input
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      setArea(e.target.value);
+                      setPinCode("");
+                    }}
+                    placeholder="City / area"
+                    className={formControlClass}
+                  />
+                ) : (
+                  <select
+                    required
+                    value={area}
+                    onChange={(e) => handleAreaChange(e.target.value)}
+                    disabled={
+                      !district ||
+                      areasLoading ||
+                      taluksLoading ||
+                      (talukOptions.length > 0 && !taluk)
+                    }
+                    className={formControlClass}
+                  >
+                    <option value="">
+                      {areasLoading
+                        ? "Loading areas..."
+                        : "Select a city / area"}
+                    </option>
+                    {areaOptions.map((option) => (
+                      <option key={option.name} value={option.name}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  State *
+                  {countryCode === indiaCountryCode
+                    ? "PIN Code *"
+                    : "Postal Code"}
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={stateName}
-                  onChange={(e) => setStateName(e.target.value)}
-                  placeholder="State"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase text-dark-green/75">
-                  PIN Code *
-                </label>
-                <input
-                  type="text"
-                  required
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={pinCode}
-                  onChange={(e) =>
-                    setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  placeholder="6-digit PIN code"
-                  className="mt-1 w-full rounded-xl border border-beige-border bg-warm-ivory/40 px-3.5 py-2.5 text-sm"
-                />
+                {countryCode === indiaCountryCode ? (
+                  <select
+                    required
+                    value={pinCode}
+                    onChange={(e) => setPinCode(e.target.value)}
+                    disabled={!area}
+                    className={formControlClass}
+                  >
+                    <option value="">
+                      {area
+                        ? "Select a PIN code"
+                        : "Choose a city / area first"}
+                    </option>
+                    {(
+                      areaOptions.find((option) => option.name === area)
+                        ?.pinCodes ?? []
+                    ).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={pinCode}
+                    onChange={(e) => setPinCode(e.target.value)}
+                    placeholder="Postal code (if applicable)"
+                    className={formControlClass}
+                  />
+                )}
               </div>
 
               <div className="sm:col-span-2">

@@ -21,6 +21,14 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  outputFileTracingIncludes: {
+    "/api/location-data": [
+      "./public/data/india-post-pincode-directory.csv.gz",
+    ],
+    "/api/payments/razorpay/order": [
+      "./public/data/india-post-pincode-directory.csv.gz",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

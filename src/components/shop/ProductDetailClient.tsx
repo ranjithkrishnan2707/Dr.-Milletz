@@ -160,8 +160,7 @@ export function ProductDetailClient({
               </div>
             )}
 
-            <div className="relative order-1 aspect-[4/5] w-full min-w-0 flex-1 overflow-hidden rounded-3xl border border-beige-border bg-natural-beige shadow-sm xl:order-2">
-              <Image
+<div className="relative order-1 aspect-[4/5] w-full min-w-0 flex-1 overflow-hidden rounded-3xl border border-beige-border bg-white shadow-sm xl:order-2">              <Image
                 src={activeImage}
                 alt={product.name}
                 fill

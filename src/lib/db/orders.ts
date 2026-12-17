@@ -18,12 +18,14 @@ export interface CheckoutOrderPayload {
   customerName: string;
   customerMobile: string;
   customerEmail?: string;
+  country: string;
   addressLine: string;
   houseFlat?: string;
   street?: string;
   area?: string;
   city: string;
   district?: string;
+  taluk?: string;
   state: string;
   pinCode: string;
   latitude?: number | null;
