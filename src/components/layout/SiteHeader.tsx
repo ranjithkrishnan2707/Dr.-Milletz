@@ -94,13 +94,13 @@ export const SiteHeader: FC<SiteHeaderProps> = ({
 
   return (
     <header className="premium-header sticky top-0 z-40 border-b border-muted-gold/35 text-warm-ivory shadow-[0_10px_30px_rgba(9,31,23,0.16)]">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1 sm:gap-4 sm:px-6 sm:py-1.5 lg:px-8">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Toggle menu"
-            className="inline-flex rounded-lg p-2 text-warm-ivory hover:bg-white/10 xl:hidden"
+            className="inline-flex rounded-lg p-1.5 text-warm-ivory hover:bg-white/10 xl:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -111,7 +111,7 @@ export const SiteHeader: FC<SiteHeaderProps> = ({
               onClick={handleBack}
               aria-label="Go back to previous page"
               title="Back"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-warm-ivory/20 text-warm-ivory transition-colors hover:border-muted-gold hover:text-muted-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-warm-ivory/20 text-warm-ivory transition-colors hover:border-muted-gold hover:text-muted-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
             >
               <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -122,7 +122,7 @@ export const SiteHeader: FC<SiteHeaderProps> = ({
             aria-label="Dr. Milletz Home"
             className="inline-flex items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
           >
-            <BrandLogo variant="compact" priority />
+            <BrandLogo variant="header" priority />
           </Link>
         </div>
 
@@ -202,7 +202,7 @@ export const SiteHeader: FC<SiteHeaderProps> = ({
             aria-label="Search products and categories"
             title="Search"
             aria-expanded={searchOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-warm-ivory transition-colors hover:bg-white/10 hover:text-muted-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-warm-ivory transition-colors hover:bg-white/10 hover:text-muted-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-gold"
           >
             <Search aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -210,7 +210,7 @@ export const SiteHeader: FC<SiteHeaderProps> = ({
             type="button"
             onClick={openDrawer}
             aria-label="Open shopping cart"
-            className="premium-gold-button relative inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold ring-1 ring-muted-gold/50 transition-all hover:-translate-y-px"
+            className="premium-gold-button relative inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-muted-gold/50 transition-all hover:-translate-y-px"
           >
             <ShoppingBag className="h-4 w-4 text-muted-gold" />
             <span className="hidden sm:inline">Cart</span>

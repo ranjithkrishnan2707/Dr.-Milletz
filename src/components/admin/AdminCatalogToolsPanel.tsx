@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Image from "next/image";
-import { Trash2 } from "lucide-react";
+import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import { ImageCropDialog } from "@/components/admin/ImageCropDialog";
 import type {
   Banner,
@@ -60,10 +60,16 @@ export function AdminCatalogToolsPanel() {
   const [catImageUrl, setCatImageUrl] = useState("");
   const [catUploading, setCatUploading] = useState(false);
   const catFileInputRef = useRef<HTMLInputElement>(null);
-  const [pendingCrop, setPendingCrop] = useState<{
-    file: File;
-    target: "category" | "banner";
-  } | null>(null);
+  const categoryEditFileInputRef = useRef<HTMLInputElement>(null);
+  const categoryToEditRef = useRef<Category | null>(null);
+  const [categoryImageUpdatingId, setCategoryImageUpdatingId] = useState<
+    string | null
+  >(null);
+  const [pendingCrop, setPendingCrop] = useState<
+    | { file: File; target: "category" | "banner" }
+    | { file: File; target: "category-edit"; category: Category }
+    | null
+  >(null);
 
   // Coupon quick form
   const [couponCode, setCouponCode] = useState("");
@@ -77,10 +83,12 @@ export function AdminCatalogToolsPanel() {
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   const [bannerImageAlt, setBannerImageAlt] = useState("");
   const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerReordering, setBannerReordering] = useState(false);
   const [bannerPlacement, setBannerPlacement] = useState<"hero" | "promo">(
     "hero"
   );
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
+  const draggedBannerIdRef = useRef<string | null>(null);
 
   // Combo quick form
   const [comboName, setComboName] = useState("");
@@ -181,6 +189,37 @@ export function AdminCatalogToolsPanel() {
     }
   }
 
+  async function handleCategoryImageUpdate(file: File, category: Category) {
+    setCategoryImageUpdatingId(category.id);
+    setMsg(null);
+
+    try {
+      const imageUrl = await uploadAdminImage(file);
+      await adminRequest(`/api/admin/categories/${category.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: category.name,
+          slug: category.slug,
+          description: category.description ?? "",
+          image_url: imageUrl,
+          sort_order: category.sort_order,
+          is_active: category.is_active,
+        }),
+      });
+      setMsg(`${category.name} image updated.`);
+      await loadAll();
+    } catch (error) {
+      setMsg(
+        error instanceof Error
+          ? error.message
+          : "Unable to update category image."
+      );
+    } finally {
+      setCategoryImageUpdatingId(null);
+    }
+  }
+
   async function addCoupon(e: FormEvent) {
     e.preventDefault();
     await runMutation(
@@ -238,6 +277,46 @@ export function AdminCatalogToolsPanel() {
         }
       }
     );
+  }
+
+  async function reorderHeroBanners(draggedId: string, targetId: string) {
+    if (bannerReordering || draggedId === targetId) return;
+
+    const heroBanners = banners.filter((banner) => banner.placement === "hero");
+    const fromIndex = heroBanners.findIndex((banner) => banner.id === draggedId);
+    const toIndex = heroBanners.findIndex((banner) => banner.id === targetId);
+    if (fromIndex === -1 || toIndex === -1) return;
+
+    const reorderedBanners = [...heroBanners];
+    const [draggedBanner] = reorderedBanners.splice(fromIndex, 1);
+    reorderedBanners.splice(toIndex, 0, draggedBanner);
+    const orderedIds = reorderedBanners.map((banner) => banner.id);
+
+    setBannerReordering(true);
+    setMsg("Saving carousel order...");
+    setBanners([
+      ...reorderedBanners,
+      ...banners.filter((banner) => banner.placement !== "hero"),
+    ]);
+
+    try {
+      await adminRequest("/api/admin/banners/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: orderedIds }),
+      });
+      setMsg("Carousel order updated.");
+      await loadAll();
+    } catch (error) {
+      setMsg(
+        error instanceof Error
+          ? error.message
+          : "Unable to update carousel order."
+      );
+      await loadAll();
+    } finally {
+      setBannerReordering(false);
+    }
   }
 
   async function handleBannerImageUpload(file: File | undefined) {
@@ -362,6 +441,22 @@ export function AdminCatalogToolsPanel() {
               </div>
             )}
           </form>
+          <input
+            ref={categoryEditFileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            aria-label="Choose a replacement category image"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              const category = categoryToEditRef.current;
+              categoryToEditRef.current = null;
+              if (file && category) {
+                setPendingCrop({ file, target: "category-edit", category });
+              }
+            }}
+          />
           <ul className="mt-4 divide-y divide-natural-beige text-sm">
             {categories.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2">
@@ -378,20 +473,35 @@ export function AdminCatalogToolsPanel() {
                   )}
                   {c.name}
                 </span>
-                <button
-                  type="button"
-                  aria-label={`Delete ${c.name} category`}
-                  onClick={() =>
-                    runMutation(
-                      `/api/admin/categories/${c.id}`,
-                      { method: "DELETE" },
-                      "Category deleted."
-                    )
-                  }
-                  className="text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <span className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${c.name} category image`}
+                    title="Edit category image"
+                    disabled={categoryImageUpdatingId === c.id}
+                    onClick={() => {
+                      categoryToEditRef.current = c;
+                      categoryEditFileInputRef.current?.click();
+                    }}
+                    className="text-dark-green disabled:cursor-wait disabled:opacity-50"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${c.name} category`}
+                    onClick={() =>
+                      runMutation(
+                        `/api/admin/categories/${c.id}`,
+                        { method: "DELETE" },
+                        "Category deleted."
+                      )
+                    }
+                    className="text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
@@ -478,6 +588,9 @@ export function AdminCatalogToolsPanel() {
           <h3 className="font-serif text-lg font-bold text-dark-green">
             Banners ({banners.length})
           </h3>
+          <p className="mt-1 text-xs text-dark-green/70">
+            Drag hero carousel images to change their position.
+          </p>
           <form onSubmit={addBanner} className="mt-3 space-y-3">
             <label className="block text-xs font-semibold text-dark-green">
               Carousel Image
@@ -534,9 +647,44 @@ export function AdminCatalogToolsPanel() {
             {banners.map((b) => (
               <li
                 key={b.id}
-                className="flex items-center justify-between gap-3 py-2"
+                draggable={b.placement === "hero" && !bannerReordering}
+                onDragStart={(event) => {
+                  draggedBannerIdRef.current = b.id;
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", b.id);
+                }}
+                onDragOver={(event) => {
+                  if (b.placement === "hero" && !bannerReordering) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const draggedId =
+                    draggedBannerIdRef.current ||
+                    event.dataTransfer.getData("text/plain");
+                  draggedBannerIdRef.current = null;
+                  if (b.placement === "hero") {
+                    void reorderHeroBanners(draggedId, b.id);
+                  }
+                }}
+                onDragEnd={() => {
+                  draggedBannerIdRef.current = null;
+                }}
+                className={`flex items-center justify-between gap-3 py-2 ${
+                  b.placement === "hero" && !bannerReordering
+                    ? "cursor-grab active:cursor-grabbing"
+                    : ""
+                }`}
               >
                 <div className="flex items-center gap-3">
+                  {b.placement === "hero" && (
+                    <GripVertical
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-dark-green/50"
+                    />
+                  )}
                   {b.image_url ? (
                     <Image
                       src={b.image_url}
@@ -732,12 +880,14 @@ export function AdminCatalogToolsPanel() {
         <ImageCropDialog
           key={`${pendingCrop.file.name}-${pendingCrop.file.lastModified}-${pendingCrop.file.size}`}
           file={pendingCrop.file}
-          aspectRatio={pendingCrop.target === "category" ? 1 : 16 / 7}
+          aspectRatio={pendingCrop.target === "banner" ? 16 / 7 : 1}
           onCancel={() => setPendingCrop(null)}
           onCrop={(file) =>
             pendingCrop.target === "category"
               ? handleCategoryImageUpload(file)
-              : handleBannerImageUpload(file)
+              : pendingCrop.target === "category-edit"
+                ? handleCategoryImageUpdate(file, pendingCrop.category)
+                : handleBannerImageUpload(file)
           }
         />
       )}

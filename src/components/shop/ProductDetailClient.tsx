@@ -216,7 +216,7 @@ export function ProductDetailClient({
           <div className="mt-6 rounded-2xl border border-beige-border bg-card-white p-5">
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="text-3xl font-bold text-muted-gold-dark">
-                Offer ₹{discountedPrice.toFixed(0)}
+                ₹{discountedPrice.toFixed(0)}
               </span>
               {originalPrice > discountedPrice && (
                 <>
@@ -352,8 +352,12 @@ export function ProductDetailClient({
         </div>
       </div>
 
-      {/* Product Info, Ingredients, Prep, Storage & Nutrition */}
-      <div className="mt-12 grid gap-6 md:grid-cols-2">
+      {/* Product Info, Ingredients, Prep & Storage */}
+      <div
+        className={`mt-12 grid gap-6 ${
+          fbtProducts.length > 0 ? "md:grid-cols-2" : ""
+        }`}
+      >
         <div className="space-y-6 rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
           <div>
             <h2 className="font-serif text-xl font-bold text-dark-green">
@@ -392,102 +396,68 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
-          <h2 className="font-serif text-xl font-bold text-dark-green">
-            Nutritional Information
-          </h2>
-          {product.nutritional_info.length === 0 ? (
-            <p className="mt-3 text-sm text-dark-green/70">
-              Client-provided nutritional data will appear here.
-            </p>
-          ) : (
-            <div className="mt-4 overflow-hidden rounded-xl border border-beige-border">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-natural-beige text-xs uppercase text-dark-green">
-                  <tr>
-                    <th className="px-4 py-2.5">Attribute</th>
-                    <th className="px-4 py-2.5">Value</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-natural-beige">
-                  {product.nutritional_info.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="px-4 py-2.5 font-medium text-dark-green">
-                        {row.nutrient}
-                      </td>
-                      <td className="px-4 py-2.5 text-dark-green/80">
-                        {row.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {fbtProducts.length > 0 && (
-            <div className="mt-8 border-t border-beige-border pt-6">
-              <h3 className="font-serif text-lg font-bold text-dark-green">
-                Frequently Bought Together
-              </h3>
-              <div className="mt-3 space-y-3">
-                {fbtProducts.map((rel) => {
-                  const rv = rel.variants[0];
-                  return (
-                    <div
-                      key={rel.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-beige-border bg-warm-ivory/60 p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-natural-beige">
-                          <Image
-                            src={rel.images[0] || "/images/dr-milletz-logo.png"}
-                            alt={rel.name}
-                            fill
-                            sizes="48px"
-                            className="object-cover"
-                          />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-dark-green">
-                            {rel.name}
-                          </p>
-                          <p className="text-xs text-muted-gold-dark">
-                            ₹{Number(rv?.discounted_price_inr ?? 0).toFixed(0)}
-                          </p>
-                        </div>
+        {fbtProducts.length > 0 && (
+          <div className="rounded-2xl border border-beige-border bg-card-white p-4 sm:p-6">
+            <h3 className="font-serif text-lg font-bold text-dark-green">
+              Frequently Bought Together
+            </h3>
+            <div className="mt-3 space-y-3">
+              {fbtProducts.map((rel) => {
+                const rv = rel.variants[0];
+                return (
+                  <div
+                    key={rel.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-beige-border bg-warm-ivory/60 p-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-natural-beige">
+                        <Image
+                          src={rel.images[0] || "/images/dr-milletz-logo.png"}
+                          alt={rel.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
                       </div>
-                      {rv && rv.stock_qty > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addItem({
-                              key: `product:${rel.id}:${rv.id}`,
-                              itemType: "product",
-                              productId: rel.id,
-                              variantId: rv.id,
-                              slug: rel.slug,
-                              name: rel.name,
-                              weightLabel: rv.weight_label,
-                              imageUrl:
-                                rel.images[0] || "/images/dr-milletz-logo.png",
-                              originalPriceInr: rv.original_price_inr,
-                              unitPriceInr: rv.discounted_price_inr,
-                              maxStock: rv.stock_qty,
-                            })
-                          }
-                          className="rounded-full bg-deep-green px-3.5 py-1.5 text-xs font-semibold text-warm-ivory hover:bg-deep-green-hover"
-                        >
-                          + Add
-                        </button>
-                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-dark-green">
+                          {rel.name}
+                        </p>
+                        <p className="text-xs text-muted-gold-dark">
+                          ₹{Number(rv?.discounted_price_inr ?? 0).toFixed(0)}
+                        </p>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
+                    {rv && rv.stock_qty > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addItem({
+                            key: `product:${rel.id}:${rv.id}`,
+                            itemType: "product",
+                            productId: rel.id,
+                            variantId: rv.id,
+                            slug: rel.slug,
+                            name: rel.name,
+                            weightLabel: rv.weight_label,
+                            imageUrl:
+                              rel.images[0] || "/images/dr-milletz-logo.png",
+                            originalPriceInr: rv.original_price_inr,
+                            unitPriceInr: rv.discounted_price_inr,
+                            maxStock: rv.stock_qty,
+                          })
+                        }
+                        className="rounded-full bg-deep-green px-3.5 py-1.5 text-xs font-semibold text-warm-ivory hover:bg-deep-green-hover"
+                      >
+                        + Add
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Customer Reviews */}

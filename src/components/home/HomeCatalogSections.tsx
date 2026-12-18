@@ -7,12 +7,12 @@ import {
   Award,
   CheckCircle2,
   Database,
-  Share2,
   Leaf,
   ShieldCheck,
   Sparkles,
   Star,
 } from "lucide-react";
+import { InstagramIcon } from "@/components/brand/InstagramIcon";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { QuickViewModal } from "@/components/shop/QuickViewModal";
 import { ComboCard } from "@/components/shop/ComboCard";
@@ -522,7 +522,7 @@ export function HomeCatalogSections({
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-natural-beige text-deep-green">
-              <Share2 className="h-6 w-6" />
+              <InstagramIcon className="h-6 w-6" />
             </span>
             <div>
               <h2 className="font-serif text-2xl font-bold text-dark-green">
@@ -534,7 +534,7 @@ export function HomeCatalogSections({
             </div>
           </div>
           <a
-            href={settings.instagram_url || "https://instagram.com/drmilletz"}
+            href="https://www.instagram.com/dr.millets?lqvp=MWoxamE0ZDQ4bWp5NQ=="
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-full bg-deep-green px-6 py-3 text-sm font-semibold text-warm-ivory transition-colors hover:bg-deep-green-hover"

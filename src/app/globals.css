@@ -90,6 +90,48 @@ h6 {
     linear-gradient(135deg, #091f17, #12392a);
 }
 
+.announcement-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: announcement-marquee 24s linear infinite;
+}
+
+.announcement-marquee-item {
+  display: flex;
+  flex: 0 0 max-content;
+  min-width: 100vw;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 1.5rem;
+  white-space: nowrap;
+}
+
+@keyframes announcement-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-marquee-track {
+    width: 100%;
+    animation: none;
+    justify-content: center;
+  }
+
+  .announcement-marquee-item {
+    display: none;
+  }
+
+  .announcement-marquee-item:first-child {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
 .premium-section {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 16rem),

@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 interface BrandLogoProps {
-  variant?: "compact" | "hero";
+  variant?: "compact" | "header" | "hero";
   priority?: boolean;
   className?: string;
 }
@@ -13,6 +13,7 @@ export function BrandLogo({
   className = "",
 }: BrandLogoProps) {
   const isHero = variant === "hero";
+  const isHeader = variant === "header";
 
   return (
     <span
@@ -27,13 +28,17 @@ export function BrandLogo({
         sizes={
           isHero
             ? "(max-width: 640px) 168px, (max-width: 768px) 224px, 252px"
+            : isHeader
+              ? "(max-width: 640px) 63px, 70px"
             : "(max-width: 640px) 77px, 98px"
         }
         loading={priority ? "eager" : "lazy"}
         className={
           isHero
             ? "h-24 w-auto object-contain sm:h-32 md:h-36"
-            : "h-11 w-auto object-contain sm:h-14"
+            : isHeader
+              ? "h-9 w-auto object-contain sm:h-10"
+              : "h-11 w-auto object-contain sm:h-14"
         }
       />
     </span>

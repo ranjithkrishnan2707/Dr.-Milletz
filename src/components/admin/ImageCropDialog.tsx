@@ -66,13 +66,25 @@ export function ImageCropDialog({
   );
 
   useEffect(() => {
+    let active = true;
     const objectUrl = URL.createObjectURL(file);
     const loadedImage = new window.Image();
-    loadedImage.onload = () => setImage(loadedImage);
-    loadedImage.onerror = () => setError("Could not read this image.");
+    loadedImage.onload = () => {
+      if (!active) return;
+      setImage(loadedImage);
+      setError(null);
+    };
+    loadedImage.onerror = () => {
+      if (active) setError("Could not read this image.");
+    };
     loadedImage.src = objectUrl;
 
-    return () => URL.revokeObjectURL(objectUrl);
+    return () => {
+      active = false;
+      loadedImage.onload = null;
+      loadedImage.onerror = null;
+      URL.revokeObjectURL(objectUrl);
+    };
   }, [file]);
 
   useEffect(() => {

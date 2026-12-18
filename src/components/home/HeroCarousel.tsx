@@ -78,13 +78,6 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
     setIndex((current) => (current + 1) % slideCount);
   }
 
-  function showSlide(slideIndex: number) {
-    const forwardDistance = (slideIndex - activeIndex + slideCount) % slideCount;
-    const backwardDistance = (activeIndex - slideIndex + slideCount) % slideCount;
-    setDirection(forwardDistance <= backwardDistance ? 1 : -1);
-    setIndex(slideIndex);
-  }
-
   const activeSlide = slides[activeIndex];
 
   return (
@@ -93,7 +86,7 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
       aria-roledescription="carousel"
       className="relative w-full overflow-hidden bg-dark-forest"
     >
-      <div className="relative aspect-[2/1] w-full sm:aspect-[16/7] lg:aspect-auto lg:h-[75vh]">
+      <div className="relative aspect-[16/7] w-full">
         <div className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(90deg,rgba(9,31,23,0.26),transparent_28%,transparent_72%,rgba(9,31,23,0.18)]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-24 bg-[linear-gradient(180deg,transparent,rgba(9,31,23,0.38))]" />
         <AnimatePresence mode="sync" initial={false} custom={direction}>
@@ -155,24 +148,6 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
           </>
         )}
 
-        {slideCount > 1 && (
-          <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center gap-2 p-4">
-            {slides.map((slide, slideIndex) => (
-              <button
-                key={`${slide.src}-${slideIndex}`}
-                type="button"
-                aria-label={`Show image ${slideIndex + 1} of ${slideCount}`}
-                aria-current={slideIndex === activeIndex}
-                onClick={() => showSlide(slideIndex)}
-                className={`h-2.5 rounded-full border border-white/80 shadow-sm transition-all ${
-                  slideIndex === activeIndex
-                    ? "w-7 bg-white"
-                    : "w-2.5 bg-white/55 hover:bg-white/85"
-                }`}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </section>
   );

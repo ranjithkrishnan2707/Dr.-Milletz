@@ -207,6 +207,10 @@ export const bannerInputSchema = z.object({
   is_active: z.boolean().default(true),
 });
 
+export const bannerReorderSchema = z.object({
+  ids: z.array(z.string().min(1).max(100)).min(1),
+});
+
 export const reviewInputSchema = z.object({
   product_id: z.string().uuid(),
   customer_name: z.string().trim().min(2).max(100),

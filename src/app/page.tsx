@@ -47,13 +47,14 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
       />
-      <AnnouncementBar
-        text={settings.announcement_text}
-        active={settings.announcement_active}
-      />
       <SiteHeader categories={categories} products={products} />
       <main className="flex-1">
         <HeroCarousel banners={banners} />
+        <AnnouncementBar
+          text={settings.announcement_text}
+          active={settings.announcement_active}
+          ticker
+        />
         <CategorySlider categories={categories} />
         <HomeProductSearch categories={categories} products={products} />
       </main>
