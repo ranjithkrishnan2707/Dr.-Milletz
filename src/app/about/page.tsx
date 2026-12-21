@@ -19,13 +19,17 @@ export default async function AboutPage() {
       eyebrow="Our Story"
       title={`About ${settings.brand_name}`}
       subtitle={settings.tagline}
+      settings={settings}
     >
       <div className="grid items-center gap-6 md:grid-cols-12">
         <div className="md:col-span-5">
           <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-beige-border bg-natural-beige">
             <Image
-              src="/images/products/paruthi-paal-mix-200g.jpg"
-              alt="Dr. Milletz Paruthi Paal Mix"
+              src={
+                settings.about_brand?.image_url ||
+                "/images/products/paruthi-paal-mix-200g.jpg"
+              }
+              alt="Dr. Milletz homemade millet products"
               fill
               sizes="(max-width: 768px) 90vw, 350px"
               className="object-cover"

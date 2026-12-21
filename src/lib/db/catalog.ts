@@ -9,6 +9,7 @@ import type {
   Review,
   SiteSettings,
 } from "@/types/ecommerce";
+import { DEFAULT_POLICY_DOCUMENTS } from "@/lib/policies";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: "default",
@@ -67,11 +68,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   ],
   about_brand: {
     headline: "Gift From Mother Nature",
+    image_url: "/images/products/paruthi-paal-mix-200g.jpg",
     story:
       "Dr. Milletz brings time-honored South Indian kitchen wisdom into modern homes with wholesome millet mixes, herbal instant drinks, malts, and traditional masalas made without preservatives or refined white sugar.",
-    promise:
-      "Every pouch is crafted with honesty, transparency, and respect for pure ingredients.",
+    
   },
+  policy_documents: DEFAULT_POLICY_DOCUMENTS,
 };
 
 function mapProductRow(row: Record<string, unknown>): Product {

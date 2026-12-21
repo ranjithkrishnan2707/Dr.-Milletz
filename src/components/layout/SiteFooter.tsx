@@ -115,9 +115,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-warm-ivory/15 pt-6 text-xs text-warm-ivory/65 sm:flex-row">
           <p>© 2026 Dr. Milletz™. All rights reserved.</p>
-          <p>
-            No Preservatives • No White Sugar • Crafted with Pure Traditional Ingredients
-          </p>
+         
         </div>
       </div>
     </footer>

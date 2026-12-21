@@ -149,7 +149,23 @@ export interface AboutBrandContent {
   headline?: string;
   story?: string;
   promise?: string;
+  image_url?: string;
 }
+
+export interface PolicyDocument {
+  title: string;
+  subtitle: string;
+  sections: { heading: string; body: string }[];
+}
+
+export type PolicySlug =
+  | "shipping"
+  | "privacy"
+  | "terms"
+  | "cancellation"
+  | "refund";
+
+export type PolicyDocuments = Record<PolicySlug, PolicyDocument>;
 
 export interface SiteSettings {
   id: string;
@@ -169,6 +185,7 @@ export interface SiteSettings {
   why_choose_us: WhyChooseUsItem[];
   ingredients_quality: IngredientQualityItem[];
   about_brand: AboutBrandContent;
+  policy_documents: PolicyDocuments;
 }
 
 export interface OrderItem {

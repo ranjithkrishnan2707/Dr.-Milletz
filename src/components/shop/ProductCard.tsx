@@ -124,11 +124,11 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
             </span>
           </div>
 
-          <h3 className="mt-1.5 line-clamp-2 font-serif text-base font-bold text-dark-green sm:text-lg">
+          <h3 className="mt-1.5 min-h-[3rem] line-clamp-2 font-serif text-base font-bold text-dark-green sm:min-h-[3.5rem] sm:text-lg">
             {product.name}
           </h3>
 
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-dark-green/70">
+          <p className="mt-1 min-h-[2.5rem] line-clamp-2 text-xs leading-relaxed text-dark-green/70">
             {product.short_description}
           </p>
 

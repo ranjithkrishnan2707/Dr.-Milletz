@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, type FormEvent } from "react";
+import Image from "next/image";
+import { ImageCropDialog } from "@/components/admin/ImageCropDialog";
+import { uploadAdminImage } from "@/lib/admin/upload-image";
 import type { SiteSettings } from "@/types/ecommerce";
 
 export function AdminSettingsPanel() {
@@ -8,6 +11,7 @@ export function AdminSettingsPanel() {
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [aboutImageToCrop, setAboutImageToCrop] = useState<File | null>(null);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -54,12 +58,26 @@ export function AdminSettingsPanel() {
       if (!res.ok) {
         throw new Error(data.error ?? "Failed to save settings.");
       }
-      setMsg("Website settings & shipping configuration saved.");
+      setMsg("Website, shipping & About page settings saved.");
     } catch (error) {
       setMsg(error instanceof Error ? error.message : "Failed to save settings.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleAboutImageCrop(file: File) {
+    setMsg(null);
+    const imageUrl = await uploadAdminImage(file);
+    setSettings((current) =>
+      current
+        ? {
+            ...current,
+            about_brand: { ...current.about_brand, image_url: imageUrl },
+          }
+        : current
+    );
+    setMsg("Image uploaded. Save Settings to publish the About page image.");
   }
 
   if (!settings) {
@@ -243,6 +261,46 @@ export function AdminSettingsPanel() {
             className="mt-1 w-full rounded-xl border border-beige-border px-3 py-2 text-sm"
           />
         </div>
+
+        <div className="sm:col-span-2">
+          <label className="text-xs font-semibold uppercase text-dark-green/70">
+            About Page Image
+          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-4">
+            <div className="relative aspect-[3/4] w-28 overflow-hidden rounded-xl border border-beige-border bg-natural-beige">
+              <Image
+                src={
+                  settings.about_brand?.image_url ||
+                  "/images/products/paruthi-paal-mix-200g.jpg"
+                }
+                alt="Current About page image"
+                fill
+                sizes="112px"
+                className="object-cover"
+              />
+            </div>
+            <label className="inline-flex cursor-pointer items-center rounded-full border border-beige-border px-4 py-2 text-xs font-semibold text-dark-green hover:bg-natural-beige">
+              Choose image
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) {
+                    setMsg(null);
+                    setAboutImageToCrop(file);
+                  }
+                }}
+              />
+            </label>
+            <p className="max-w-sm text-xs text-dark-green/70">
+              Select an image, crop it, then save settings to apply it to the
+              About page.
+            </p>
+          </div>
+        </div>
       </div>
 
       <button
@@ -252,6 +310,14 @@ export function AdminSettingsPanel() {
       >
         {saving ? "Saving..." : "Save Settings"}
       </button>
+      {aboutImageToCrop && (
+        <ImageCropDialog
+          file={aboutImageToCrop}
+          aspectRatio={3 / 4}
+          onCancel={() => setAboutImageToCrop(null)}
+          onCrop={handleAboutImageCrop}
+        />
+      )}
     </form>
   );
 }

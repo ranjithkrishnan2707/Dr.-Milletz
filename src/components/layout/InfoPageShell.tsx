@@ -3,12 +3,14 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { getCategories, getSiteSettings } from "@/lib/db/catalog";
+import type { SiteSettings } from "@/types/ecommerce";
 
 interface InfoPageShellProps {
   eyebrow: string;
   title: string;
   subtitle?: string;
   children: ReactNode;
+  settings?: SiteSettings;
 }
 
 export async function InfoPageShell({
@@ -16,9 +18,12 @@ export async function InfoPageShell({
   title,
   subtitle,
   children,
+  settings: suppliedSettings,
 }: InfoPageShellProps) {
-  const [{ settings }, { categories }] = await Promise.all([
-    getSiteSettings(),
+  const [settings, { categories }] = await Promise.all([
+    suppliedSettings
+      ? Promise.resolve(suppliedSettings)
+      : getSiteSettings().then(({ settings: loadedSettings }) => loadedSettings),
     getCategories(),
   ]);
 

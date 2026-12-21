@@ -7,6 +7,7 @@ import {
   BarChart3,
   Boxes,
   FileSpreadsheet,
+  FileText,
   LogOut,
   RefreshCw,
   Settings,
@@ -17,6 +18,7 @@ import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { AdminCatalogToolsPanel } from "@/components/admin/AdminCatalogToolsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
+import { AdminPoliciesPanel } from "@/components/admin/AdminPoliciesPanel";
 import { AdminCredentialsPanel } from "@/components/admin/AdminCredentialsPanel";
 import type { AuditLog, SyncJob } from "@/types/ecommerce";
 
@@ -40,7 +42,13 @@ interface OverviewResponse {
   auditLogs: AuditLog[];
 }
 
-type AdminTab = "overview" | "orders" | "products" | "catalog" | "settings";
+type AdminTab =
+  | "overview"
+  | "orders"
+  | "products"
+  | "catalog"
+  | "policies"
+  | "settings";
 
 export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const router = useRouter();
@@ -136,6 +144,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
     { id: "orders", label: "Orders", icon: ShoppingCart },
     { id: "products", label: "Products & Inventory", icon: Boxes },
     { id: "catalog", label: "Catalog & Promotions", icon: Sliders },
+    { id: "policies", label: "Store Policies", icon: FileText },
     { id: "settings", label: "Store Settings", icon: Settings },
   ];
 
@@ -334,6 +343,7 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
         {tab === "orders" && <AdminOrdersPanel />}
         {tab === "products" && <AdminProductsPanel />}
         {tab === "catalog" && <AdminCatalogToolsPanel />}
+        {tab === "policies" && <AdminPoliciesPanel />}
         {tab === "settings" && (
           <div className="space-y-6">
             <AdminSettingsPanel />

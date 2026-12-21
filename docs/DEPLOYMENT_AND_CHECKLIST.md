@@ -37,6 +37,9 @@ GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
    Once the permanent credential is stored in MongoDB, remove `TEMP_ADMIN_EMAIL`
    and `TEMP_ADMIN_PASSWORD` from the hosting environment.
 7. Manage additional accounts in Registered Admin Emails. Admins must re-enter their current password to add or remove accounts; the signed-in and final admin accounts cannot be deleted.
+8. Edit Shipping, Privacy, Terms, Cancellation, and Return & Refund page content in Admin > Store Policies.
+9. Upload and crop the About page image in Admin > Store Settings, then save settings to publish it.
+10. Drag categories into the desired order in Admin > Catalog & Promotions; the order applies to storefront category menus and listings.
 
 ## 3. Hosting, CDN & Security (Vercel + Cloudflare)
 

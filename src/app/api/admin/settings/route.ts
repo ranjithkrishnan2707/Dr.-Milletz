@@ -30,6 +30,18 @@ const settingsUpdateSchema = z.object({
       headline: z.string().trim().optional(),
       story: z.string().trim().optional(),
       promise: z.string().trim().optional(),
+      image_url: z
+        .string()
+        .trim()
+        .max(500)
+        .refine(
+          (value) =>
+            /^\/(?:images\/(?!.*\.\.)[A-Za-z0-9_./-]+|api\/uploads\/[0-9a-f-]{36})$/i.test(
+              value
+            ),
+          "About image must use a site image or admin upload."
+        )
+        .optional(),
     })
     .optional(),
 });

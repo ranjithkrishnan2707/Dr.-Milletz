@@ -10,6 +10,7 @@ import {
 import Image from "next/image";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import { ImageCropDialog } from "@/components/admin/ImageCropDialog";
+import { uploadAdminImage } from "@/lib/admin/upload-image";
 import type {
   Banner,
   Category,
@@ -32,19 +33,6 @@ async function adminRequest<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-async function uploadAdminImage(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append("file", file);
-  const data = await adminRequest<{ url?: string }>("/api/admin/upload", {
-    method: "POST",
-    body: formData,
-  });
-  if (!data.url) {
-    throw new Error("The upload did not return an image URL.");
-  }
-  return data.url;
-}
-
 export function AdminCatalogToolsPanel() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -59,9 +47,11 @@ export function AdminCatalogToolsPanel() {
   const [catDesc, setCatDesc] = useState("");
   const [catImageUrl, setCatImageUrl] = useState("");
   const [catUploading, setCatUploading] = useState(false);
+  const [categoryReordering, setCategoryReordering] = useState(false);
   const catFileInputRef = useRef<HTMLInputElement>(null);
   const categoryEditFileInputRef = useRef<HTMLInputElement>(null);
   const categoryToEditRef = useRef<Category | null>(null);
+  const draggedCategoryIdRef = useRef<string | null>(null);
   const [categoryImageUpdatingId, setCategoryImageUpdatingId] = useState<
     string | null
   >(null);
@@ -157,6 +147,9 @@ export function AdminCatalogToolsPanel() {
           name: catName,
           description: catDesc,
           image_url: catImageUrl,
+          sort_order:
+            Math.max(-1, ...categories.map((category) => category.sort_order)) +
+            1,
         }),
       },
       "Category added.",
@@ -237,6 +230,46 @@ export function AdminCatalogToolsPanel() {
       "Coupon created.",
       () => setCouponCode("")
     );
+  }
+
+  async function reorderCategories(draggedId: string, targetId: string) {
+    if (categoryReordering || draggedId === targetId) return;
+
+    const fromIndex = categories.findIndex(
+      (category) => category.id === draggedId
+    );
+    const toIndex = categories.findIndex(
+      (category) => category.id === targetId
+    );
+    if (fromIndex === -1 || toIndex === -1) return;
+
+    const reorderedCategories = [...categories];
+    const [draggedCategory] = reorderedCategories.splice(fromIndex, 1);
+    reorderedCategories.splice(toIndex, 0, draggedCategory);
+    const orderedIds = reorderedCategories.map((category) => category.id);
+
+    setCategoryReordering(true);
+    setMsg("Saving category order...");
+    setCategories(reorderedCategories);
+
+    try {
+      await adminRequest("/api/admin/categories/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: orderedIds }),
+      });
+      setMsg("Category order updated.");
+      await loadAll();
+    } catch (error) {
+      setMsg(
+        error instanceof Error
+          ? error.message
+          : "Unable to update category order."
+      );
+      await loadAll();
+    } finally {
+      setCategoryReordering(false);
+    }
   }
 
   async function addBanner(e: FormEvent) {
@@ -393,6 +426,9 @@ export function AdminCatalogToolsPanel() {
           <h3 className="font-serif text-lg font-bold text-dark-green">
             Categories ({categories.length})
           </h3>
+          <p className="mt-1 text-xs text-dark-green/65">
+            Drag and drop categories to change their order in the store.
+          </p>
           <form onSubmit={addCategory} className="mt-3 space-y-2">
             <div className="flex gap-2">
               <input
@@ -404,7 +440,7 @@ export function AdminCatalogToolsPanel() {
               />
               <button
                 type="submit"
-                disabled={!catImageUrl || catUploading}
+                disabled={!catImageUrl || catUploading || categoryReordering}
                 className="rounded-xl bg-deep-green px-4 py-1.5 text-xs font-semibold text-warm-ivory disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {catUploading ? "Uploading..." : "Add"}
@@ -459,8 +495,42 @@ export function AdminCatalogToolsPanel() {
           />
           <ul className="mt-4 divide-y divide-natural-beige text-sm">
             {categories.map((c) => (
-              <li key={c.id} className="flex items-center justify-between py-2">
-                <span className="flex items-center gap-2">
+              <li
+                key={c.id}
+                draggable={!categoryReordering}
+                onDragStart={(event) => {
+                  draggedCategoryIdRef.current = c.id;
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", c.id);
+                }}
+                onDragOver={(event) => {
+                  if (!categoryReordering) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const draggedId =
+                    draggedCategoryIdRef.current ||
+                    event.dataTransfer.getData("text/plain");
+                  draggedCategoryIdRef.current = null;
+                  void reorderCategories(draggedId, c.id);
+                }}
+                onDragEnd={() => {
+                  draggedCategoryIdRef.current = null;
+                }}
+                className={`flex items-center justify-between gap-3 py-2 ${
+                  categoryReordering
+                    ? "opacity-60"
+                    : "cursor-grab active:cursor-grabbing"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <GripVertical
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-dark-green/50"
+                  />
                   {c.image_url && (
                     <Image
                       src={c.image_url}
@@ -478,7 +548,9 @@ export function AdminCatalogToolsPanel() {
                     type="button"
                     aria-label={`Edit ${c.name} category image`}
                     title="Edit category image"
-                    disabled={categoryImageUpdatingId === c.id}
+                    disabled={
+                      categoryReordering || categoryImageUpdatingId === c.id
+                    }
                     onClick={() => {
                       categoryToEditRef.current = c;
                       categoryEditFileInputRef.current?.click();
@@ -490,6 +562,7 @@ export function AdminCatalogToolsPanel() {
                   <button
                     type="button"
                     aria-label={`Delete ${c.name} category`}
+                    disabled={categoryReordering}
                     onClick={() =>
                       runMutation(
                         `/api/admin/categories/${c.id}`,
@@ -497,7 +570,7 @@ export function AdminCatalogToolsPanel() {
                         "Category deleted."
                       )
                     }
-                    className="text-red-600"
+                    className="text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
